@@ -40,6 +40,18 @@ function validateLessons(lessons){
  }
  return out;
 }
+function consistentProjectSequence(project,snapshots,projectId){
+ const maxN=snapshots.reduce((m,s)=>Number.isSafeInteger(s?.n)&&s.n>m?s.n:m,0);
+ const seq=project.seq===undefined?maxN:project.seq;
+ const numbers=new Set();
+ const validHistory=snapshots.every(s=>{
+  if(!s||s.pid!==projectId||!Number.isSafeInteger(s.n)||s.n<1||s.id!==projectId+':'+s.n||numbers.has(s.n))return false;
+  numbers.add(s.n);return true;
+ });
+ if(!Number.isSafeInteger(seq)||seq<0||maxN!==seq||snapshots.length!==seq||!validHistory)
+  throw Error('El contador o el historial de versiones del proyecto está dañado o no coincide. La migración se detuvo sin modificar datos; revisa o recupera el historial primero.');
+ return seq;
+}
 export async function prepareLegacyAssistantImport({projectId,jsonText}={}){
  if(typeof projectId!=='string'||!projectId)throw Error('No hay un proyecto abierto.');
  if(typeof jsonText!=='string'||!jsonText.trim())throw Error('Selecciona una copia JSON válida.');
@@ -66,6 +78,7 @@ export async function prepareLegacyAssistantImport({projectId,jsonText}={}){
  const snapshots=(await V.snaps(projectId)).sort((a,b)=>b.n-a.n),latest=snapshots[0]||null;
  const project=(await V.projects()).find(x=>x.id===projectId);
  if(!project)throw Error('El proyecto abierto ya no existe.');
+ const baseSeq=consistentProjectSequence(project,snapshots,projectId);
  const base=latest?await V.read(latest.id):nul();
  const merged=nul(),used=new Set(Object.keys(base).map(x=>x.normalize('NFC').toLocaleLowerCase('en-US')));
  for(const [path,bytes] of Object.entries(base))merged[path]=bytes;
@@ -86,7 +99,7 @@ export async function prepareLegacyAssistantImport({projectId,jsonText}={}){
  let mergedBytes=0;for(const bytes of Object.values(merged)){if(!(bytes instanceof Uint8Array)||(mergedBytes+=bytes.length)>LIM.total)throw Error('El proyecto resultante supera el límite total de almacenamiento.')}
  const lessonRows=lessons.map(row=>({t:row.t,lang:row.lang}));
  return{
-  projectId,sourceFingerprint,baseVersionId:latest?.id||projectId+':0',baseSeq:Number.isSafeInteger(project.seq)?project.seq:snapshots.reduce((m,s)=>Math.max(m,s.n||0),0),
+  projectId,sourceFingerprint,baseVersionId:latest?.id||projectId+':0',baseSeq,
   files:merged,lessons:lessonRows,historyPath,added,identical,renamed,
   counts:{sourceFiles:imported.length,addedFiles:added.length,identicalFiles:identical.length,renamedFiles:renamed.length,historyEntries:history.length,lessons:lessonRows.length},
   previewOnly:true
@@ -126,9 +139,9 @@ export async function importLegacyAssistantData(prepared){
   const prior=await o.meta.get(importKey);
   if(prior){const previousSnapshot=await o.snaps.get(prior.snapshotId);if(!previousSnapshot)throw Error('Existe un registro de migración anterior sin su versión correspondiente. No se repitió la importación.');return{snapshot:previousSnapshot,addedLessons:0,alreadyImported:prepared.lessons.length,duplicateImport:true}}
   const project=await o.projects.get(projectId);if(!project||project.id!==projectId)throw Error('El proyecto ya no existe.');
-  const snapshots=await o.snaps.byP(projectId),maxN=snapshots.reduce((m,s)=>Number.isSafeInteger(s?.n)&&s.n>m?s.n:m,0);
-  const seq=Number.isSafeInteger(project.seq)?project.seq:maxN;
-  if(seq!==prepared.baseSeq||projectId+':'+seq!==baseVersionId||maxN!==seq)throw Error('El proyecto cambió desde la vista previa. No se importó nada; actualiza y prepara la migración otra vez.');
+  const snapshots=await o.snaps.byP(projectId);
+  let seq;try{seq=consistentProjectSequence(project,snapshots,projectId)}catch{throw Error('El contador o el historial de versiones cambió o está dañado desde la vista previa. No se importó nada; revisa o recupera el historial antes de volver a intentarlo.')}
+  if(seq!==prepared.baseSeq||projectId+':'+seq!==baseVersionId)throw Error('El proyecto cambió desde la vista previa. No se importó nada; actualiza y prepara la migración otra vez.');
   const lessons=await o.lessons.all(),refs=new Set(lessons.filter(x=>x.scope==='project'&&x.projectId===projectId).map(x=>x.source?.ref).filter(Boolean));
   const toAdd=lessonCandidates.filter(x=>!refs.has(x.source.ref));
   if(lessons.length+toAdd.length>500||lessons.filter(x=>x.projectId===projectId&&x.scope==='project').length+toAdd.length>150)throw Error('La memoria de aprendizaje no tiene capacidad suficiente. No se importó nada.');
