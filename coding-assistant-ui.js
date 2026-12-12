@@ -88,8 +88,7 @@ export function initCodingAssistantPanel({projectId,core,analysis,onOpenFile,onP
  $('codingAssistantQuestion').addEventListener('input',refreshActions);
  proposeButton.onclick=async()=>{
   const instruction=$('codingAssistantQuestion').value.trim();
-  if(!analysisInput){
-   if(!instruction){updateStatus('Escribe una instrucción concreta antes de preparar un cambio.','warn');return}
+  if(instruction){
    if(typeof onPrepareInstruction!=='function'){updateStatus('La preparación directa no está disponible. No se modificó ningún archivo.','warn');return}
    proposeButton.disabled=true;updateStatus('Comprobando la instrucción y preparando una propuesta exacta…');
    try{await onPrepareInstruction({instruction,selectedPaths:[...selected]});if(alive)updateStatus('Propuesta preparada. Revisa el diff completo; todavía no se ha guardado ningún cambio.')}
@@ -97,6 +96,7 @@ export function initCodingAssistantPanel({projectId,core,analysis,onOpenFile,onP
    finally{if(alive)refreshActions()}
    return;
   }
+  if(!analysisInput){updateStatus('Escribe una instrucción concreta o consulta primero los hallazgos.','warn');return}
   const panel=getLearningPanel?.();
   if(typeof panel?.generateProposals!=='function'){updateStatus('El módulo de propuestas de Raptor todavía no está listo. No se modificó ningún archivo.','warn');return}
   proposeButton.disabled=true;updateStatus('Raptor está preparando propuestas locales. No aplicará cambios automáticamente…');
