@@ -12,7 +12,7 @@ export function initCodingAssistantPanel({projectId,core,analysis,onOpenFile,onP
  if(!root)return{destroy(){}};
  let alive=true,workspace=null,selected=new Set(),report=null,selectedIssue=null,analysisInput=null;
  const adapter=createCodingAssistantAdapter({projectId,core});
- const status=make('p','hint','Cargando proyecto…');
+ const status=make('p','hint coding-assistant-status','Cargando proyecto…');
  const filesBox=$('codingAssistantFiles'),context=$('codingAssistantContext'),output=$('codingAssistantOutput');
  const analyzeButton=$('codingAssistantAnalyze'),explainButton=$('codingAssistantExplain'),proposeButton=$('codingAssistantPropose'),openButton=$('codingAssistantOpenFile');
  const updateStatus=(message,kind='')=>{if(!alive)return;status.textContent=message;status.className='hint'+(kind?' '+kind:'')};
@@ -161,7 +161,7 @@ export function initCodingAssistantPanel({projectId,core,analysis,onOpenFile,onP
   }catch(error){updateStatus(error.message||'No se pudo completar la migración.','warn');legacyConfirm.disabled=false}
  };
  $('codingAssistantLegacyCancel').onclick=()=>{legacyPrepared=null;legacyPreview.hidden=true;legacyConfirm.disabled=true;updateStatus('Vista previa cancelada. No se modificó el proyecto.')};
- root.prepend(status);
+ proposeButton.parentElement.after(status);
  const onSaved=event=>{if(event.detail?.projectId===projectId){context.hidden=true;output.hidden=true;selectedIssue=null;report=null;analysisInput=null;load().then(()=>updateStatus('Se guardó una versión nueva. El asistente se actualizó con los archivos guardados.')).catch(error=>updateStatus(error.message||'No se pudo actualizar.','warn'))}};
  document.addEventListener('raptor-editor-saved',onSaved);
  load().catch(error=>updateStatus(error.message||'No se pudo cargar el proyecto.','warn'));
