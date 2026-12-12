@@ -54,11 +54,15 @@ export function initAssistantEditor(){
   setStatus(latest?'Editor sincronizado con la versión #'+latest.n+'.':'Proyecto sin archivos guardados. Añade archivos para crear la primera versión.');
  }
  async function open(id){
-  if(projectId===id&&dirty()){
+  const sameProject=projectId===id,selected=sameProject?current:'';
+  if(sameProject&&dirty()){
    const latest=(await V.snaps(id)).sort((a,b)=>b.n-a.n)[0]||null;
    stale=(latest?.id||null)!==baseVersionId;render();return;
   }
-  if(projectId!==id||!projectId||!dirty())await load(id);
+  if(!sameProject||!projectId||!dirty()){
+   await load(id);
+   if(sameProject&&selected&&Object.hasOwn(files,selected))select(selected);
+  }
  }
  code.addEventListener('input',()=>{if(!current||code.disabled)return;files[current]=encoder.encode(code.value);renderDirtyOnly()});
  function renderDirtyOnly(){ $('assistantSave').disabled=!dirty()||stale;$('assistantDiscard').disabled=!dirty();setStatus(stale?'La versión cambió. Descarta y vuelve a cargar.':dirty()?'Hay cambios sin guardar.':'Sin cambios pendientes.',stale||dirty()?'warn':'');}

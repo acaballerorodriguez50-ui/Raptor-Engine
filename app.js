@@ -1,4 +1,4 @@
-import*as V from './vcs.js';import*as db from './db.js';import{importGitHubProject,findGitHubNameConflict}from'./github-import.js';import{run}from './selftest.js';import{analyzeSnapshot,formatBytes,classifyFile}from'./analyzer.js';import{preparePatch,createPatchReview}from'./patch.js';import{initLearningPanel}from'./learning-ui.js';import{ensureInitialLessons,saveLesson,listLessons,findRelevantLessons,findHistoricalLessons,updateProposalStatus,reasonAboutIssue}from'./learning.js';import{redactSecrets}from'./security.js';import{initAssistantEditor}from'./assistant-editor.js';import{createRaptorCore}from'./raptor-core.js';import{initCodingAssistantPanel}from'./coding-assistant-ui.js';import{createProjectAnalysis}from'./project-analysis.js';import{commitApprovedPatch}from'./repair-workflow.js';
+import*as V from './vcs.js';import*as db from './db.js';import{importGitHubProject,findGitHubNameConflict}from'./github-import.js';import{run}from './selftest.js';import{analyzeSnapshot,formatBytes,classifyFile}from'./analyzer.js';import{preparePatch,createPatchReview,parseDirectTextInstruction}from'./patch.js';import{initLearningPanel}from'./learning-ui.js';import{ensureInitialLessons,saveLesson,listLessons,findRelevantLessons,findHistoricalLessons,updateProposalStatus,reasonAboutIssue}from'./learning.js';import{redactSecrets}from'./security.js';import{initAssistantEditor}from'./assistant-editor.js';import{createRaptorCore}from'./raptor-core.js';import{initCodingAssistantPanel}from'./coding-assistant-ui.js';import{createProjectAnalysis}from'./project-analysis.js';import{commitApprovedPatch}from'./repair-workflow.js';
 const VER='0.3.3',$=i=>document.getElementById(i),errorDetails=error=>{if(error instanceof Error){const stack=typeof error.stack==='string'?error.stack.split('\n').slice(0,3).join(' | '):'';return[error.name||'Error',error.message||'Sin mensaje',stack].filter(Boolean).join(' · ')}return String(error??'Error desconocido')},out=m=>{const safe=redactSecrets(m||'').value;$('out').textContent=safe;$('msgs').hidden=!safe;if(safe)$('msgs').scrollIntoView({block:'nearest'})},sequenceRepairNote=s=>s?.sequenceRepair?'\nRaptor corrigió automáticamente el contador de versiones ('+s.sequenceRepair.previousSeq+' → '+s.sequenceRepair.repairedSeq+') usando el historial existente.':'',acknowledgeSequenceRepair=async s=>{if(!s?.sequenceRepair?.key)return;try{await V.markSequenceRepairReported(s.sequenceRepair.key)}catch(e){V.log('warn','no se pudo registrar que se mostró el aviso de reparación: '+(e?.message||'error'))}};let pid=null,busy=false,seq=0,pendingPatch=null,importTaskId=null,backupTargetSid=null,learningPanelController=null,codingAssistantController=null;
 const dl=(blob,name)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name.replace(/[\\/:*?"<>|\x00-\x1f]/g,'_');a.hidden=true;document.body.append(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(a.href)},6e4)};
 const guard=f=>async(...a)=>{if(busy)return out('Espera un momento: hay otra operación en curso.');busy=true;if($('patchReject'))$('patchReject').disabled=true;try{await f(...a)}catch(e){const m=e?.message||'error inesperado';out(/El proyecto cambió mientras se preparaba la operación/.test(m)?'Otra pestaña guardó cambios mientras preparabas esta operación. No se sobrescribió nada. Revisa la versión más reciente y repite la operación.':'No se pudo completar: '+m);V.log('error',errorDetails(e))}finally{busy=false;if($('patchReject'))$('patchReject').disabled=false}};
@@ -14,7 +14,7 @@ const D=(t,c='',x='')=>Object.assign(document.createElement(t),{className:c,text
 const assistantEditor=initAssistantEditor();
 const raptorAI=createRaptorCore({localReasoner:reasonAboutIssue});
 const projectAnalysis=createProjectAnalysis({getProjectId:()=>pid,getHead:async id=>(await V.snaps(id)).reduce((a,b)=>!a||b.n>a.n?b:a,null),readFiles:id=>V.read(id),analyze:analyzeSnapshot,core:raptorAI,onStateChange:state=>{const button=$('analysisCancel');if(button){button.hidden=!state.active;button.disabled=!state.active}}});
-document.addEventListener('raptor-editor-saved',event=>{if(event.detail?.projectId===pid){projectAnalysis.clear({projectId:pid});void refreshWorkSummary(event.detail.projectId)}});
+document.addEventListener('raptor-editor-saved',event=>{if(event.detail?.projectId===pid){projectAnalysis.clear({projectId:pid});void renderWork().catch(error=>{out('La versión se guardó, pero no se pudo actualizar la vista: '+(error.message||'error desconocido'));V.log('warn','falló la actualización del espacio de trabajo tras guardar: '+(error.message||'error'))})}});
 
 function hasUnsavedDraft(){
  if(pendingPatch||assistantEditor.hasUnsaved())return true;
@@ -106,7 +106,6 @@ async function scheduleAutomaticDiagnostic(){renderHealthState(await readHealthS
 const fmt=t=>new Date(t).toLocaleString('es',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
 const when=t=>{const d=Date.now()-t;if(!(d>=0))return fmt(t);const m=Math.round(d/6e4);if(m<1)return`hace un momento (${fmt(t)})`;if(m<60)return`hace ${m} min (${fmt(t)})`;const h=Math.round(m/60);if(h<24)return`hace ${h} h (${fmt(t)})`;const n=Math.round(h/24);return n===1?`ayer (${fmt(t)})`:n<30?`hace ${n} días (${fmt(t)})`:fmt(t)};
 const nver=n=>`${n} ${n===1?'versión':'versiones'}`,narch=n=>`${n} ${n===1?'archivo':'archivos'}`;
-async function refreshWorkSummary(id=pid){if(!id||currentView!=='work')return;const summary=(await V.summaries()).find(item=>item.id===id);if(pid!==id||currentView!=='work'||!summary)return;$('wsum').textContent=summary.versions?`${nver(summary.versions)} · ${narch(summary.files)} en la última`:'Aún no tiene versiones';const origin=summary.source?.type==='github'?'Origen: GitHub '+summary.source.owner+'/'+summary.source.repo+' · commit '+summary.source.commitSha.slice(0,12):'';$('wsum2').textContent=[summary.last?'Última actividad: '+when(summary.last):'Todavía no hay nada guardado: toca «Añadir archivos» para guardar la primera versión.',origin].filter(Boolean).join('\n')}
 const KIND={dev:'normal',stable:'estable',restore:'punto de restauración'};
 const same=n=>n.normalize('NFC').toLowerCase();
 function updateBackupTargetHint(history=[]){
@@ -172,17 +171,13 @@ async function renderWork(){const my=++seq,id=pid;learningPanelController=null;c
  if(!ss){out('Ese proyecto ya no está disponible.');pid=null;++seq;show('home');await renderHome();await status();return}
  await assistantEditor.open(id);if(my!==seq||pid!==id)return;ss=(await V.summaries()).find(x=>x.id===id);if(!ss)return;
  codingAssistantController=initCodingAssistantPanel({projectId:id,core:raptorAI,analysis:projectAnalysis,getLearningPanel:()=>learningPanelController,onPrepareInstruction:async({instruction,selectedPaths})=>{
- const text=String(instruction||'').trim();
- const patterns=[/^cambia el texto "([\s\S]{1,500}?)" por "([\s\S]{0,500}?)" en ([^\r\n]{1,240})\.?$/i,/^reemplaza "([\s\S]{1,500}?)" por "([\s\S]{0,500}?)" en ([^\r\n]{1,240})\.?$/i];
- const match=patterns.map(pattern=>text.match(pattern)).find(Boolean);
- if(!match)throw Error('Solo puedo preparar sustituciones exactas. Escribe: Cambia el texto "original" por "nuevo" en archivo.js. No se modificó ningún archivo.');
- const find=match[1],replace=match[2],path=match[3].trim().replace(/^["']|["']$/g,'');
- if(!find||!path||path.includes('\\')||path.startsWith('/')||path.split('/').some(part=>!part||part==='.'||part==='..'))throw Error('El texto o la ruta no son válidos. No se modificó ningún archivo.');
- if(!selectedPaths.includes(path))throw Error('Selecciona primero el archivo indicado en la instrucción. No se modificó ningún archivo.');
+ const {find,replace,path}=parseDirectTextInstruction(instruction,selectedPaths);
  const snapshots=await V.snaps(id),base=snapshots.reduce((latest,item)=>!latest||item.n>latest.n?item:latest,null);
  if(!base)throw Error('El proyecto todavía no tiene una versión guardada.');
- const files=await V.read(base.id),original=files[path];
- if(!(original instanceof Uint8Array))throw Error('El archivo no existe o no es editable en la versión guardada.');
+ const files=await V.read(base.id);
+ if(!Object.hasOwn(files,path))throw Error('El archivo «'+path+'» no existe en la última versión guardada. No se modificó ningún archivo.');
+ const original=files[path];
+ if(!(original instanceof Uint8Array))throw Error('El contenido del archivo «'+path+'» no es válido. No se modificó ningún archivo.');
  const expectedHash=await V.sha(original);
  const prepared=await preparePatch(base,files,{baseVersionId:base.id,changes:[{path,expectedHash,operations:[{find,replace}]}]});
  showPreparedPatch({id,base,files,prepared});
@@ -446,7 +441,7 @@ function showPreparedPatch({id,base,files,prepared,proposal=null}={}){
  $('patchAccept').disabled=!review.complete;
  const reviewStatus=review.complete?'Diff completo: '+review.lineCount+' líneas. Revisa todo el contenido antes de aceptar.':'Revisión incompleta: el guardado está bloqueado.';
  $('patchMeta').textContent=(proposal?'Propuesta: '+proposal.title+' · ':'')+'Proyecto: '+$('wname').textContent+' · Archivo: '+path+' · Versión base: #'+base.n+' · '+prepared.summary[0].oldBytes+' → '+prepared.summary[0].newBytes+' bytes. '+reviewStatus+' Aún no se ha guardado.';
- $('patchReview').hidden=false;window.RaptorWorkspace?.activate('changes',{scroll:true});$('patchReview').scrollIntoView({block:'nearest'});
+ $('patchReview').hidden=false;window.RaptorWorkspace?.activate('changes');$('patchReview').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
 }
 // ---- Cambios de texto con revisión y autorización explícita ----
 function clearPatchReview(){pendingPatch=null;$('patchAccept').disabled=true;$('patchReview').hidden=true;$('patchDiff').textContent='';$('patchMeta').textContent=''}

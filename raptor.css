@@ -67,7 +67,7 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:13px;max-height:50vh;ov
 #patchEditor label{display:block;margin:10px 2px 4px;color:var(--raptor-text)}
 #patchEditor select,#patchEditor textarea{display:block;width:100%;max-width:100%;min-height:48px;padding:11px;margin:5px 0 10px;border:1px solid #3a4b52;border-radius:9px;background:#0b1216;color:var(--raptor-text);font:inherit}
 #patchEditor textarea{resize:vertical;line-height:1.45;min-height:100px}
-#patchReview{border-color:var(--raptor-red)}
+#patchReview{border-color:var(--raptor-red);scroll-margin-top:14px;scroll-margin-bottom:calc(190px + env(safe-area-inset-bottom))}
 #patchDiff{max-height:45vh;overflow:auto}
 #learningPanel h3{margin-top:2px}
 .learning-actions{display:grid;grid-template-columns:1fr;gap:5px}
@@ -174,3 +174,6 @@ body.workspace-ready .workspace-group[open]>summary{display:none}
 .coding-assistant-issue{width:100%;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;margin:5px 0;padding:9px;border:1px solid var(--raptor-line);border-radius:8px;background:var(--raptor-panel-raised);color:inherit}
 .coding-assistant button:disabled{opacity:.45}
 @media(max-width:420px){.coding-assistant-actions{grid-template-columns:1fr}}
+
+.coding-assistant-status{margin:8px 0 12px;padding:9px 11px;border-left:3px solid var(--raptor-cyan);border-radius:7px;background:#101d20;line-height:1.4}
+.coding-assistant-status.warn{border-left-color:var(--raptor-red);background:#241719}

@@ -1,3 +1,20 @@
+// El intérprete es puro: no lee ni escribe el almacenamiento del proyecto.
+export function parseDirectTextInstruction(instruction, selectedPaths = []) {
+  const text = String(instruction ?? '').trim();
+  const match = text.match(/^(?:cambia\s+el\s+texto|reemplaza)\s+[“"]([\s\S]{1,500}?)[”"]\s+por\s+[“"]([\s\S]{0,500}?)[”"]\s+en\s+(.+?)\s*$/i);
+  if (!match) throw Error('Solo puedo preparar sustituciones exactas. Escribe: Cambia el texto "original" por "nuevo" en archivo.js. No se modificó ningún archivo.');
+  const find = match[1], replace = match[2];
+  const path = match[3].trim().replace(/[.!?。！？]+$/u, '').trim().replace(/^[“"]|[”"]$/g, '');
+  if (!find || !path || path.includes('\\') || path.startsWith('/') || path.split('/').some(part => !part || part === '.' || part === '..')) {
+    throw Error('El texto o la ruta no son válidos. No se modificó ningún archivo.');
+  }
+  checkPath(path);
+  if (!Array.isArray(selectedPaths) || !selectedPaths.includes(path)) {
+    throw Error('Selecciona primero el archivo «' + path + '» en la lista del Asistente. No se modificó ningún archivo.');
+  }
+  return { find, replace, path };
+}
+
 // Preparación segura de cambios de texto.
 // Este módulo NO escribe en IndexedDB. Devuelve una propuesta preparada;
 // la interfaz debe mostrar el diff y pedir aprobación antes de llamar a V.commit().
