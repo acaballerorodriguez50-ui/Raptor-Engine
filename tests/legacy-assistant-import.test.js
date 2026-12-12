@@ -105,3 +105,35 @@ test('rechaza rutas peligrosas, JSON incorrecto y formato ajeno antes de escribi
  assert.equal((await V.snaps(project.id)).length,0);
  assert.equal((await db.all('blobs')).length,0);
 });
+
+test('rechaza contadores de versión inválidos durante la vista previa sin modificar datos',async()=>{
+ for(const invalidSeq of ['0',-1,1.5,Number.MAX_SAFE_INTEGER+1]){
+  const current=await db.get('projects',project.id);
+  await db.tx(['projects'],o=>o.projects.put({...current,seq:invalidSeq}));
+  await assert.rejects(prepareLegacyAssistantImport({projectId:project.id,jsonText:backup()}),/contador o el historial de versiones.*dañado/);
+  assert.equal((await V.snaps(project.id)).length,0);
+  assert.equal((await db.all('blobs')).length,0);
+  assert.equal((await db.all('lessons')).length,0);
+ }
+});
+test('la aceptación vuelve a validar el contador y rechaza metadatos cambiados desde la vista previa',async()=>{
+ const preview=await prepareLegacyAssistantImport({projectId:project.id,jsonText:backup()});
+ const current=await db.get('projects',project.id);
+ await db.tx(['projects'],o=>o.projects.put({...current,seq:'0'}));
+ await assert.rejects(importLegacyAssistantData(preview),/contador o el historial de versiones cambió o está dañado/);
+ const after=await db.get('projects',project.id);
+ assert.equal(after.seq,'0');
+ assert.equal((await V.snaps(project.id)).length,0);
+ assert.equal((await db.all('blobs')).length,0);
+ assert.equal((await db.all('lessons')).length,0);
+ assert.equal((await db.all('meta')).filter(x=>x.op==='legacy-assistant-import').length,0);
+});
+test('acepta proyectos heredados sin campo seq solo cuando el historial permite reconstruirlo sin ambigüedad',async()=>{
+ const current=await db.get('projects',project.id);
+ await db.tx(['projects'],o=>o.projects.put({...current,seq:undefined}));
+ const preview=await prepareLegacyAssistantImport({projectId:project.id,jsonText:backup()});
+ assert.equal(preview.baseSeq,0);
+ const result=await importLegacyAssistantData(preview);
+ assert.equal(result.snapshot.n,1);
+ assert.equal((await db.get('projects',project.id)).seq,1);
+});
