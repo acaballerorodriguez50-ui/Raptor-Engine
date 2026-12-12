@@ -10,7 +10,7 @@ const cacheIdentity = swSource.match(/const VER='([^']+)',PFX='([^']+)',C=PFX\+V
 assert.ok(cacheIdentity, 'no se pudo identificar la caché actual del Service Worker');
 const currentCache = `${cacheIdentity[2]}${cacheIdentity[1]}${cacheIdentity[3]}`;
 const appSource = await readFile(new URL('../app.js', import.meta.url), 'utf8');
-const indexSource = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+const buildIndexSource = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const patchSource = await readFile(new URL('../patch.js', import.meta.url), 'utf8');
 const learningSource = await readFile(new URL('../learning-ui.js', import.meta.url), 'utf8');
 const selftestSource = await readFile(new URL('../selftest.js', import.meta.url), 'utf8');
@@ -448,6 +448,6 @@ test('la interfaz permite eliminar proyectos con confirmación y copiar el infor
 
 test('la huella r26 corresponde a la cadena de recursos revisados',()=>{
   const previous='r25:f1c57a4a9c302f3168d2072141bc35fbc02601c32e2c17341d7fefbcf4ff1d52';
-  const expected=createHash('sha256').update(previous+'\0'+appSource+'\0'+indexSource+'\0'+patchSource).digest('hex');
+  const expected=createHash('sha256').update(previous+'\0'+appSource+'\0'+buildIndexSource+'\0'+patchSource).digest('hex');
   assert.equal(swSource.match(/const BUILD='([^']+)'/)[1],'r26:'+expected);
 });
