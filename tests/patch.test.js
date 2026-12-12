@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { preparePatch } from '../patch.js';
+import { preparePatch, createPatchReview } from '../patch.js';
 import { sha } from '../vcs.js';
 
 const enc = new TextEncoder();
@@ -83,4 +83,21 @@ test('permite operaciones secuenciales exactas y conserva intactos los demás ar
   assert.equal(new TextDecoder().decode(base['a.txt']),'alpha beta');
   assert.equal(new TextDecoder().decode(base['b.txt']),'sin cambios');
   assert.notEqual(prepared.files['b.txt'],base['b.txt']);
+});
+
+
+test('bloquea la aprobación cuando no se pudo calcular el diff completo',()=>{
+  const review=createPatchReview(null);
+  assert.equal(review.complete,false);
+  assert.equal(review.lineCount,0);
+  assert.match(review.text,/No se pudo calcular el diff completo/);
+});
+
+test('conserva y muestra todas las líneas de un diff superior a 240 líneas',()=>{
+  const lines=Array.from({length:300},(_,index)=>'+ línea '+(index+1));
+  const review=createPatchReview(lines);
+  assert.equal(review.complete,true);
+  assert.equal(review.lineCount,300);
+  assert.equal(review.text.split(String.fromCharCode(10)).length,300);
+  assert.match(review.text,/línea 300$/);
 });

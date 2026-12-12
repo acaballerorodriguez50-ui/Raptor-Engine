@@ -13,23 +13,19 @@
  </div>
  <div class="welcome-progress" aria-hidden="true"><span></span></div>
 </section>
-<header><h1>Raptor Engine</h1><small id="net"></small></header>
+<header class="app-header"><div class="brand-block"><h1>Raptor Engine</h1><small id="sectionLabel" class="section-label">Mis proyectos</small><small id="net"></small></div><button id="menuToggle" class="menu-toggle" type="button" aria-label="Abrir menú general" aria-expanded="false" aria-controls="globalMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></header>
+<nav id="globalMenu" class="global-menu" aria-label="Menú general" hidden><button id="settingsOpen" type="button">Configuración</button><button id="logsOpen" type="button">Registro de actividad</button></nav>
 <div id="up"></div>
 <section id="ghImportProgress" class="import-progress" hidden role="status" aria-live="polite" aria-atomic="true"><strong id="ghImportTitle">Preparando importación</strong><p id="ghImportDetail">Raptor está preparando la conexión con GitHub.</p><button class="big primary" id="ghCancelTop" type="button">Cancelar importación</button></section>
 <section id="msgs" aria-live="polite" hidden><pre id="out"></pre><button class="sm" id="msgX">Cerrar mensaje</button></section>
+<section id="backupProgress" class="import-progress" hidden role="status" aria-live="polite" aria-atomic="true"><strong id="backupProgressTitle">Preparando copia</strong><p id="backupProgressDetail">Raptor está preparando la operación.</p><button class="big primary" id="backupCancel" type="button">Cancelar operación</button></section>
 
 <main id="home">
- <section class="command-hero" aria-label="Centro de creación">
- <div class="command-copy">
-  <p class="command-kicker">PREDATOR DEVELOPMENT SYSTEM</p>
-  <h2>DREAM<span>.</span> BUILD<span>.</span></h2>
-  <p>Tu centro de creación. Proyectos organizados, trabajo protegido y herramientas a tu alcance.</p>
- </div>
- <img src="raptor-predator-core.svg" alt="" aria-hidden="true">
-</section>
- <h2>Mis proyectos</h2>
- <p class="hint">Aquí están tus proyectos. Cada uno tiene sus propios archivos y versiones, y no se mezclan con los demás.</p>
- <div id="cards"></div>
+ <section id="healthStatus" class="health-status" aria-live="polite" aria-atomic="true" hidden><div><h2>Estado de Raptor</h2><p id="healthSummary"></p><p id="healthDetail" class="hint"></p></div><button id="healthRunNow" class="sm" type="button">Comprobar ahora</button></section>
+ <div class="projects-heading"><h2>MIS PROYECTOS</h2><p class="hint">Tus proyectos, cada uno con sus propios archivos y versiones.</p></div>
+ <p class="project-section-label">ÚLTIMO PROYECTO TRABAJADO</p>
+ <div id="cards" aria-label="Galería horizontal de proyectos"></div>
+ <div id="projectDots" class="project-dots" aria-label="Posición en la galería"></div>
  <button class="big primary" id="newBtn">＋ Crear proyecto</button>
  <details id="ghImportPanel">
   <summary>＋ Abrir proyecto desde GitHub</summary>
@@ -49,39 +45,55 @@
   <small class="hint">Escribe el nombre que quieras. Después podrás añadir sus archivos. No hace falta elegir ningún programa ni lenguaje.</small>
   <button class="big primary" id="newOk">Crear</button><button class="big" id="newNo">Cancelar</button>
  </section>
- <div id="st" class="info"></div>
 </main>
 
 <main id="toolsScreen" hidden>
- <h2>Herramientas</h2>
- <p class="hint">Protección y comprobaciones generales. Estas funciones no modifican tus proyectos.</p>
- <section class="tool-card">
-  <h3>Protección</h3>
-  <div class="acc"><button class="big" id="pe">Proteger mis datos</button><small>Pide a Chrome que conserve los datos guardados cuando falte espacio.</small></div>
+ <section class="command-hero" aria-label="Centro de inicio">
+  <div class="command-copy"><p class="command-kicker">PREDATOR DEVELOPMENT SYSTEM</p><h2>DREAM<span>.</span> BUILD<span>.</span></h2><p>Tu centro de creación. Proyectos organizados, trabajo protegido y herramientas a tu alcance.</p></div>
+  <img src="raptor-predator-core.svg" alt="" aria-hidden="true">
  </section>
+ <h2>Inicio</h2>
+ <p class="hint">Comprobaciones generales y estado de Raptor Engine.</p>
  <section class="tool-card">
   <h3>Comprobación</h3>
   <div class="acc"><button class="big primary" id="tt">Autodiagnóstico</button><small>Comprueba el funcionamiento sin modificar tus proyectos.</small></div>
   <section id="selftestResult" hidden aria-live="polite"><h4>Resultado del autodiagnóstico</h4><pre id="selftestOut"></pre><button class="big" id="cp">Copiar informe</button></section>
-  <div class="acc"><button class="big" id="lg">Ver registro</button><small>Consulta las últimas operaciones y errores.</small></div>
+  <div class="acc"><button class="big" id="lg">Ver registro completo</button><small>Consulta hasta 40 eventos recientes, incluidos errores y advertencias.</small></div>
  </section>
+</main>
+<main id="settingsScreen" hidden>
+ <div class="settings-heading"><h2>Configuración</h2><button id="settingsBack" class="sm" type="button">Volver</button></div>
+ <section class="settings-group"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 0 17h1.2a2.3 2.3 0 0 0 1.6-3.9 1.6 1.6 0 0 1 1.1-2.7h1.6a3 3 0 0 0 3-3A8.5 8.5 0 0 0 12 3.5Z"/><path d="M7.5 10h.01M10.5 7.5h.01M15 8.5h.01M7.5 14h.01"/></svg>Apariencia</h3><p>Identidad visual activa: Depredador Tecnológico.</p><p class="hint">Obsidiana, Grafito, Rojo Reactor, Cian eléctrico y Blanco frío. La apariencia no tiene ajustes adicionales en esta versión.</p></section>
+ <section class="settings-group"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6M4 11.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>Almacenamiento</h3><p id="st" class="info"></p><div class="acc"><button class="big" id="pe">Proteger mis datos</button><small>Pide a Chrome que conserve los datos guardados cuando falte espacio. No modifica ni elimina proyectos.</small></div></section>
+ <section class="settings-group"><h3>Inteligencia de Raptor</h3><p>El razonamiento local ya utiliza el analizador y la memoria de aprendizaje existentes.</p><p class="hint">La conexión con ChatGPT, DeepSeek y Claude está preparada a nivel de arquitectura, pero permanece desactivada hasta disponer de una pasarela segura. No pegues claves API en esta PWA: las credenciales en código de navegador pueden quedar expuestas.</p></section>
+ <section class="settings-group"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 19 6v5c0 4.5-2.8 7.8-7 10-4.2-2.2-7-5.5-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>Seguridad</h3><p>Redacción automática de credenciales.</p><p class="hint">Raptor oculta patrones conocidos de claves privadas, tokens y contraseñas antes de guardar registros, mensajes y memoria. No modifica el contenido de los archivos del proyecto y no puede garantizar que detecte todos los secretos.</p></section>
+ <section class="settings-group"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/><path d="M9.5 2.5v4M14.5 2.5v4M9.5 17.5v4M14.5 17.5v4M2.5 9.5h4M2.5 14.5h4M17.5 9.5h4M17.5 14.5h4M10 10h4v4h-4z"/></svg>Motor</h3><p>Raptor Engine v0.3.3</p><p id="settingsNet" class="hint">Comprobando estado del motor…</p><p class="hint">El trabajo sin conexión depende de que la caché del Service Worker esté instalada y completa.</p></section>
 </main>
 
 <main id="work" hidden>
  <button class="big" id="back">← Volver a Mis proyectos</button>
  <h2 id="wname"></h2><p id="wsum" class="dato"></p><p id="wsum2" class="hint"></p>
  <div id="bk"></div>
- <nav id="workspaceNav" class="workspace-nav" role="tablist" aria-label="Áreas de trabajo del proyecto">
-  <button type="button" role="tab" data-workspace-target="files" aria-controls="workspaceFiles" aria-selected="true">Archivos</button>
-  <button type="button" role="tab" data-workspace-target="analysis" aria-controls="workspaceAnalysis" aria-selected="false">Análisis</button>
-  <button type="button" role="tab" data-workspace-target="changes" aria-controls="workspaceChanges" aria-selected="false">Cambios</button>
-  <button type="button" role="tab" data-workspace-target="history" aria-controls="workspaceHistory" aria-selected="false">Historial</button>
- </nav>
  <p id="workspaceHint" class="workspace-hint" aria-live="polite">Archivos, copias y exploración del proyecto.</p>
  <details id="workspaceFiles" class="workspace-group" data-workspace-panel="files" open>
   <summary>Archivos y copias</summary>
   <div class="acc"><button class="big primary" id="im">Añadir archivos</button><small>Incorpora archivos y guarda una nueva versión sin perder la anterior.</small></div>
   <div class="acc"><button class="big" id="browse">Explorar archivos</button><small>Consulta los archivos de la última versión.</small></div>
+  <details id="assistantEditor" class="editor-panel">
+   <summary>Editor de código</summary>
+   <p class="hint">Edita directamente los archivos de este proyecto. Guardar crea una nueva versión y conserva las anteriores.</p>
+   <div id="assistantTabs" class="assistant-tabs" aria-label="Archivos abiertos"></div>
+   <label for="assistantCode"><b id="assistantFileName">Selecciona un archivo</b></label>
+   <textarea id="assistantCode" rows="14" spellcheck="false" wrap="off" placeholder="Selecciona un archivo para editarlo." disabled></textarea>
+   <div class="editor-actions">
+    <button class="sm" id="assistantAdd" type="button">＋ Archivo</button>
+    <button class="sm" id="assistantRename" type="button">Renombrar</button>
+    <button class="sm danger" id="assistantRemove" type="button">Quitar</button>
+    <button class="sm" id="assistantDiscard" type="button" disabled>Descartar</button>
+    <button class="big primary" id="assistantSave" type="button" disabled>Guardar nueva versión</button>
+   </div>
+   <p id="assistantEditorStatus" class="hint" aria-live="polite">Abre un proyecto para cargar sus archivos.</p>
+  </details>
   <section id="fileBrowser" hidden><h3>Archivos del proyecto</h3><div id="fileList"></div><pre id="fileContent">Selecciona un archivo para consultarlo.</pre></section>
   <div class="acc"><button class="big primary" id="backupSave">Guardar copia</button><small id="backupTargetHint">Destino de la copia: todo el proyecto, con su historial y memoria. Si seleccionas una versión del historial, se guardará solo esa versión.</small></div>
   <div class="acc"><button class="big" id="backupLoad">Cargar copia</button><small>Selecciona un ZIP del teléfono. Raptor identifica automáticamente si contiene una versión o un proyecto completo, comprueba su integridad y evita crear duplicados.</small></div>
@@ -94,9 +106,48 @@
   <h3>Historial de versiones</h3>
   <section id="ls"></section>
  </details>
+ <details id="workspaceAssistant" class="workspace-group" data-workspace-panel="assistant">
+  <summary>Asistente de Código</summary>
+  <section id="codingAssistantPanel" class="coding-assistant" aria-label="Asistente de Código">
+   <div class="coding-assistant-heading"><strong>Asistente de Código</strong><span>Raptor Core</span></div>
+   <p class="hint">Interfaz inicial integrada. El análisis y el razonamiento se realizan localmente; los archivos sin guardar no se incluyen.</p>
+   <label for="codingAssistantFiles"><b>Archivos del proyecto</b></label>
+   <div id="codingAssistantFiles" class="coding-assistant-files"></div>
+   <p id="codingAssistantSelection" class="hint">0 de 4 archivos seleccionados</p>
+   <div class="coding-assistant-actions">
+    <button class="big" id="codingAssistantRefresh" type="button">Actualizar archivos</button>
+    <button class="big" id="codingAssistantPrepare" type="button" disabled>Preparar contexto</button>
+   </div>
+   <section id="codingAssistantContext" class="coding-assistant-context" hidden aria-label="Vista previa del contexto"></section>
+   <label for="codingAssistantQuestion"><b>Qué quieres resolver</b></label>
+   <textarea id="codingAssistantQuestion" rows="3" maxlength="2000" placeholder="Describe el problema o la duda."></textarea>
+   <div class="coding-assistant-actions">
+    <button class="big primary" id="codingAssistantAnalyze" type="button">Ver hallazgos</button>
+    <button class="big" id="codingAssistantExplain" type="button" disabled>Explicar hallazgo</button>
+    <button class="big" id="codingAssistantPropose" type="button" disabled>Proponer reparación</button>
+   </div>
+   <button class="big" id="codingAssistantOpenFile" type="button" disabled>Abrir hallazgo en el editor</button>
+   <p class="hint">Raptor puede analizar, explicar hallazgos y preparar propuestas locales. Las propuestas pasan por revisión y autorización; no se aplican automáticamente. La generación libre y los modelos externos aún no están conectados.</p>
+   <pre id="codingAssistantOutput" class="coding-assistant-output" hidden></pre>
+   <details class="legacy-assistant-import">
+    <summary>Importar copia de la aplicación anterior</summary>
+    <p class="hint">Selecciona el JSON «copia-asistente». Raptor mostrará primero qué se añadirá. Los archivos existentes no se sobrescriben. Los cambios sin guardar del editor no se incluyen: guarda o descarta esos cambios antes de importar.</p>
+    <button class="big" id="codingAssistantLegacyOpen" type="button">Seleccionar copia JSON</button>
+    <input id="codingAssistantLegacyFile" type="file" accept=".json,application/json" hidden>
+    <section id="codingAssistantLegacyPreview" hidden>
+     <p id="codingAssistantLegacySummary" class="hint"></p>
+     <div id="codingAssistantLegacyDetails"></div>
+     <button class="big primary" id="codingAssistantLegacyConfirm" type="button" disabled>Confirmar e importar</button>
+     <button class="big" id="codingAssistantLegacyCancel" type="button">Cancelar</button>
+    </section>
+   </details>
+
+  </section>
+ </details>
  <details id="workspaceAnalysis" class="workspace-group" data-workspace-panel="analysis">
   <summary>Análisis y aprendizaje</summary>
-  <div class="acc"><button class="big" id="analyze">Analizar archivos del proyecto</button><small>Busca formatos y señales que conviene revisar. No ejecuta el código.</small></div>
+  <div class="acc"><button class="big primary" id="analyze">Analizar proyecto</button><button class="big" id="analysisCancel" type="button" hidden disabled>Cancelar análisis compartido</button><small>Revisa los archivos una sola vez. No ejecuta el código ni modifica el proyecto. Si el análisis se inició desde el Asistente, puedes cancelarlo desde aquí.</small></div>
+  <details id="analysisAdvanced"><summary>Opciones avanzadas</summary><label class="learning-consent" for="analysisProposals"><input id="analysisProposals" type="checkbox"> Añadir razonamiento local y propuestas de mejora a este análisis.</label><p class="hint">Raptor aprovechará los mismos resultados y archivos ya cargados para comparar lecciones, explicar hipótesis y preparar propuestas. No volverá a cargar el proyecto ni a repetir el análisis estático.</p></details>
   <section id="analysis" hidden><h3>Informe de análisis</h3><pre id="analysisOut"></pre></section>
   <section id="learningPanel" aria-label="Aprendizaje de Raptor"></section>
  </details>
@@ -115,16 +166,22 @@
    <section id="patchReview" hidden>
     <h3>Revisión del cambio</h3><pre id="patchDiff"></pre>
     <p class="hint" id="patchMeta"></p>
-    <button class="big primary" id="patchAccept">Aceptar y guardar como nueva versión</button>
+    <button class="big primary" id="patchAccept" disabled>Aceptar y guardar como nueva versión</button>
     <button class="big" id="patchReject">Rechazar propuesta</button>
    </section>
   </section>
  </details>
+ <nav id="workspaceNav" class="workspace-nav" role="tablist" aria-label="Áreas de trabajo del proyecto">
+  <button type="button" role="tab" data-workspace-target="files" aria-controls="workspaceFiles" aria-selected="true">Archivos</button>
+  <button type="button" role="tab" data-workspace-target="analysis" aria-controls="workspaceAnalysis" aria-selected="false">Análisis</button>
+  <button type="button" role="tab" data-workspace-target="assistant" aria-controls="workspaceAssistant" aria-selected="false">Asistente</button>
+  <button type="button" role="tab" data-workspace-target="changes" aria-controls="workspaceChanges" aria-selected="false">Cambios</button>
+  <button type="button" role="tab" data-workspace-target="history" aria-controls="workspaceHistory" aria-selected="false">Historial</button>
+ </nav>
  <input id="fi" type="file" multiple hidden><input id="backupInput" type="file" accept=".zip,application/zip,application/x-zip-compressed" hidden>
 </main>
 <nav id="bottomNav" aria-label="Navegación principal">
- <button id="navProjects" type="button" aria-current="page"><span aria-hidden="true">▦</span><span>Proyectos</span></button>
- <button id="navWork" type="button" aria-current="false"><span aria-hidden="true">⌘</span><span>Trabajo</span></button>
- <button id="navTools" type="button" aria-current="false"><span aria-hidden="true">⚙</span><span>Herramientas</span></button>
+ <button id="navTools" type="button" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5 12 3.5l8.5 7M5.5 9.5v10h13v-10M9.5 19.5v-6h5v6"/></svg><span>Inicio</span></button>
+ <button id="navProjects" type="button" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5h7l2 2h8v10h-17zM3.5 7.5v-2h7l2 2"/></svg><span>Proyectos</span></button>
 </nav>
 <script type="module" src="welcome.js"></script><script type="module" src="workspace-ui.js"></script><script type="module" src="app.js"></script></body></html>

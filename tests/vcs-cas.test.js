@@ -108,3 +108,55 @@ test('importZip rechaza una cabeza obsoleta y conserva la versión concurrente',
     'newer concurrent state'
   );
 });
+
+test('importZip rechaza un guardado paralelo durante la verificación asíncrona del ZIP', async () => {
+  const backup = await makeBackup(initial.id);
+  const bytes = new Uint8Array(await backup.blob.arrayBuffer());
+  const subtle = crypto.subtle;
+  const originalDigest = subtle.digest;
+  const hadOwnDigest = Object.prototype.hasOwnProperty.call(subtle, 'digest');
+  let verificationStarted;
+  let releaseVerification;
+  const started = new Promise(resolve => { verificationStarted = resolve; });
+  const gate = new Promise(resolve => { releaseVerification = resolve; });
+  let paused = false;
+
+  subtle.digest = async function (...args) {
+    if (!paused) {
+      paused = true;
+      verificationStarted();
+      await gate;
+    }
+    return originalDigest.apply(this, args);
+  };
+
+  let importing;
+  try {
+    importing = importZip(project.id, bytes, initial.id);
+    await started;
+
+    const concurrent = await commit(
+      project.id,
+      { 'a.txt': new TextEncoder().encode('saved while ZIP is being verified') },
+      'Guardado durante verificación',
+      'dev',
+      initial.id
+    );
+
+    releaseVerification();
+    await assert.rejects(importing, /cambió mientras se preparaba/);
+
+    const history = await snaps(project.id);
+    assert.equal(history.length, 2);
+    assert.equal(history[1].id, concurrent.id);
+    const current = await read(concurrent.id);
+    assert.equal(
+      new TextDecoder().decode(current['a.txt']),
+      'saved while ZIP is being verified'
+    );
+  } finally {
+    releaseVerification();
+    if (hadOwnDigest) subtle.digest = originalDigest;
+    else delete subtle.digest;
+  }
+});

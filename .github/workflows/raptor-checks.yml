@@ -10,6 +10,7 @@ on:
   pull_request:
     branches:
       - main
+      - 'work/**'
       - 'candidate/**'
       - 'integration/**'
   workflow_dispatch:
@@ -32,3 +33,5 @@ jobs:
         run: npm run check
       - name: Ejecutar pruebas automatizadas
         run: npm test
+      - name: Preparar salida Cloudflare Pages sin publicar
+        run: npm run pages:build

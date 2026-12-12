@@ -115,11 +115,15 @@ export function classifyFile(path){
  const ext=extOf(path),type=EXT[ext]||"Archivo no clasificado";
  return{extension:ext||"(sin extensión)",type,category:CATS[type]||"Otros",known:type!=="Archivo no clasificado"};
 }
-export async function analyzeSnapshot(snapshot,files){
+export async function analyzeSnapshot(snapshot,files,{signal}={}){
+ if(signal?.aborted)throw Error('Análisis cancelado');
  if(!snapshot||!files||typeof files!=="object")throw new Error("No se recibió una versión válida para analizar");
  const names=Object.keys(files).sort(),byType={},byCategory={},items=[],issues=[];
  let total=0,textCount=0,binaryCount=0,skippedLargeCount=0;
- for(const path of names){
+ for(let index=0;index<names.length;index++){
+  if(signal?.aborted)throw Error('Análisis cancelado');
+  if(index>0&&index%16===0){await new Promise(resolve=>setTimeout(resolve,0));if(signal?.aborted)throw Error('Análisis cancelado');}
+  const path=names[index];
   const bytes=files[path];if(!(bytes instanceof Uint8Array))continue;
   total+=bytes.length;
   const info=classifyFile(path);byType[info.type]=(byType[info.type]||0)+1;byCategory[info.category]=(byCategory[info.category]||0)+1;

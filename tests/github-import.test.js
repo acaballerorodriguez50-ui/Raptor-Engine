@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto';
 import * as db from '../db.js';
 import {fetchGitHubProject,importGitHubProject,findGitHubNameConflict,GITHUB_IMPORT_LIMITS} from '../github-import.js';
 import {snaps,read,commit} from '../vcs.js';
+import {createRaptorCore} from '../raptor-core.js';
 
 const owner='sample-owner',repo='sample-project',commitSha='1'.repeat(40),treeSha='2'.repeat(40);
 const base='https://api.github.com/repos/'+owner+'/'+repo;
@@ -185,6 +186,30 @@ test('cancelar una importación durante la descarga no crea proyecto ni versión
  assert.equal((await db.all('projects')).length,0);assert.equal((await db.all('snaps')).length,0);
 });
 
+test('RaptorCore coordina la importación GitHub y propaga su cancelación sin crear una versión parcial',async()=>{
+ const core=createRaptorCore(),{fetchImpl}=makeFetch([{path:'README.md',content:'hello'}]);
+ let task=null,markStarted;
+ const started=new Promise(resolve=>{markStarted=resolve});
+ const delayed=async(url,options={})=>{
+  if(url.startsWith('https://raw.githubusercontent.com/'))return new Promise((resolve,reject)=>{
+   markStarted();
+   if(options.signal?.aborted){reject(Error('aborted'));return}
+   options.signal?.addEventListener('abort',()=>reject(Error('aborted')),{once:true});
+  });
+  return fetchImpl(url,options);
+ };
+ const pending=core.executeTask({type:'github-import',onTaskCreated:value=>{task=value},run:({signal})=>importGitHubProject({owner,repo,ref:'main',fetchImpl:delayed,signal})});
+ await started;
+ assert.equal(task.status,'running');
+ assert.equal(core.cancelTask(task.id),true);
+ await assert.rejects(pending,/Tarea cancelada/);
+ assert.equal(core.getTaskStatus(task.id).status,'cancelled');
+ const records=(await db.all('meta')).filter(x=>x.op==='github-import');
+ assert.equal(records.length,1);assert.equal(records[0].st,'interrupted');
+ assert.equal((await db.all('projects')).length,0);
+ assert.equal((await db.all('snaps')).length,0);
+});
+
 test('la comprobación de nombre permite el mismo repositorio GitHub para consultar si el commit cambió',()=>{
  const summaries=[{name:'octocat/Hello-World',source:{type:'github',owner:'octocat',repo:'Hello-World',commitSha:'7fd1'}}];
  assert.equal(findGitHubNameConflict(summaries,'octocat/Hello-World','octocat','Hello-World'),null);
@@ -212,6 +237,17 @@ test('una referencia ya importada con el mismo commit no descarga blobs ni crea 
  assert.equal((await snaps(imported.project.id)).length,1);
  assert.equal(repeat.calls.filter(x=>x.url.includes('/git/trees/')).length,0);
  assert.equal(repeat.calls.filter(x=>x.url.startsWith('https://raw.githubusercontent.com/')).length,0);
+});
+
+test('la finalización de una importación sin cambios admite cancelar antes de cerrar su registro',async()=>{
+ const first=makeFetch([{path:'README.md',content:'hello'}]);
+ const imported=await importGitHubProject({owner,repo,ref:'main',fetchImpl:first.fetchImpl});
+ const controller=new AbortController(),phases=[],repeat=makeFetch([{path:'README.md',content:'hello'}]);
+ await assert.rejects(importGitHubProject({owner,repo,ref:'main',fetchImpl:repeat.fetchImpl,signal:controller.signal,onPhase:phase=>{phases.push(phase);if(phase==='finalizing')controller.abort()}}),/Importación cancelada/);
+ assert.ok(phases.includes('finalizing'));
+ const record=(await db.all('meta')).find(x=>x.op==='github-import');
+ assert.equal(record.st,'interrupted');
+ assert.equal((await snaps(imported.project.id)).length,1);
 });
 
 test('un no-op rechaza un historial sin snapshot de cabeza y no lo marca como done',async()=>{

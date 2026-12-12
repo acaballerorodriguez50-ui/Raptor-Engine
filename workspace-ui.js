@@ -3,7 +3,8 @@ const DESCRIPTIONS={
  files:'Archivos, copias y exploración del proyecto.',
  analysis:'Analiza la última versión y consulta los hallazgos y el aprendizaje.',
  changes:'Prepara una modificación, revisa el diff y autoriza o rechaza el guardado.',
- history:'Consulta, compara y recupera versiones anteriores.'
+ history:'Consulta, compara y recupera versiones anteriores.',
+ assistant:'Programa, analiza y consulta el proyecto desde el asistente integrado.'
 };
 const nav=document.getElementById('workspaceNav');
 const hint=document.getElementById('workspaceHint');

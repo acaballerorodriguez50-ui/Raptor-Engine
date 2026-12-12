@@ -4,7 +4,7 @@ import {redactSecrets} from './security.js';
 
 const TYPES=new Set(['project','reusable']);
 const LESSON_STATES=new Set(['experimental','verified','failed','superseded']);
-const PROPOSAL_STATES=new Set(['proposed','approved-for-preparation','rejected','prepared','validated','failed']);
+const PROPOSAL_STATES=new Set(['proposed','approved-for-preparation','rejected','prepared','applied','validated','failed']);
 const CONFIDENCE=new Set(['low','moderate','high']);
 // 'raptor' es el valor legacy anterior a v0.3.0: equivale a 'raptor-generated' y se conserva para lectura; las nuevas escrituras usan 'raptor-generated'.
 const AUTHORS=new Set(['raptor','raptor-generated','user','user-reported','imported','unknown']);
@@ -81,11 +81,15 @@ export async function createProposal(input={}){
   evidence:text(input.evidence,3000,'Evidencia',true),cause:text(input.cause||'',2000,'Causa probable'),
   alternatives:text(input.alternatives||'',2000,'Alternativas'),recommendation:text(input.recommendation,3000,'Propuesta',true),
   affectedFiles:Array.isArray(input.affectedFiles)?input.affectedFiles.slice(0,30).map(x=>text(x,300,'Archivo')):[],
+  patchHint:input.patchHint&&typeof input.patchHint==='object'?{code:text(input.patchHint.code||'',80,'Código de hallazgo'),path:text(input.patchHint.path||'',300,'Archivo de hallazgo'),line:Number.isSafeInteger(input.patchHint.line)&&input.patchHint.line>0?input.patchHint.line:null}:null,
   risks:text(input.risks||'',2000,'Riesgos'),tests:text(input.tests||'',2000,'Pruebas propuestas'),
+  observedFacts:Array.isArray(input.observedFacts)?input.observedFacts.slice(0,8).map(x=>text(x,1000,'Hecho observado')):[],
+  hypotheses:Array.isArray(input.hypotheses)?input.hypotheses.slice(0,8).map(x=>text(x,1000,'Hipótesis')):[],
+  reasoning:Array.isArray(input.reasoning)?input.reasoning.slice(0,8).map(x=>text(x,1000,'Paso de razonamiento')):[],
   confidence:CONFIDENCE.has(input.confidence)?input.confidence:'low',
   relatedLessons:Array.isArray(input.relatedLessons)?input.relatedLessons.slice(0,5).map(x=>({id:text(x.id,100,'Lección relacionada',true),title:text(x.title,120,'Título relacionado',true),scope:TYPES.has(x.scope)?x.scope:'project',status:LESSON_STATES.has(x.status)?x.status:'experimental',confidence:CONFIDENCE.has(x.confidence)?x.confidence:'low',author:AUTHORS.has(x.author)?x.author:'unknown',source:{type:SOURCE_TYPES.has(x.source?.type)?x.source.type:'unknown',ref:text(x.source?.ref||'',300,'Referencia relacionada'),context:text(x.source?.context||'',500,'Contexto relacionado')},verifiedBy:VERIFIERS.has(x.verifiedBy)?x.verifiedBy:'unknown',limitations:text(x.limitations||'',1000,'Limitaciones relacionadas')})):[],
   historicalLessons:Array.isArray(input.historicalLessons)?input.historicalLessons.slice(0,5).map(x=>({id:text(x.id,100,'Lección histórica',true),title:text(x.title,120,'Título histórico',true),scope:TYPES.has(x.scope)?x.scope:'project',status:LESSON_STATES.has(x.status)?x.status:'failed',confidence:CONFIDENCE.has(x.confidence)?x.confidence:'low',author:AUTHORS.has(x.author)?x.author:'unknown',source:{type:SOURCE_TYPES.has(x.source?.type)?x.source.type:'unknown',ref:text(x.source?.ref||'',300,'Referencia histórica'),context:text(x.source?.context||'',500,'Contexto histórico')},verifiedBy:VERIFIERS.has(x.verifiedBy)?x.verifiedBy:'unknown',limitations:text(x.limitations||'',1000,'Limitaciones históricas')})):[],
-  redactedFields:redactedFields(input,['title','problem','evidence','cause','alternatives','recommendation','risks','tests','affectedFiles']),status:'proposed',
+  redactedFields:redactedFields(input,['title','problem','evidence','cause','alternatives','recommendation','risks','tests','affectedFiles','observedFacts','hypotheses','reasoning']),status:'proposed',
   approvalNote:'',createdAt:stamp(),updatedAt:stamp(),revision:1,history:[{from:null,to:'proposed',at:stamp(),note:'Propuesta creada'}]};
  await db.tx(['proposals'],async o=>{const rows=await o.proposals.all();checkCapacity(rows,projectId,MAX_PROPOSALS,MAX_PROJECT_RECORDS);await o.proposals.add(record)});return record;
 }
@@ -94,19 +98,21 @@ export async function listProposals(projectId){
  return all.filter(x=>x.projectId===projectId).sort((a,b)=>b.updatedAt-a.updatedAt);
 }
 // Contrato de transiciones: proposed → approved-for-preparation/rejected;
-// approved-for-preparation → prepared/rejected; prepared → validated/failed;
+// approved-for-preparation → prepared/rejected; prepared → approved-for-preparation (reintento), applied/failed; applied → validated/failed;
 // validated, rejected y failed son estados terminales.
 const NEXT={
  proposed:new Set(['approved-for-preparation','rejected']),
  'approved-for-preparation':new Set(['prepared','rejected']),
- prepared:new Set(['validated','failed']),
+ prepared:new Set(['approved-for-preparation','applied','failed']),
+ applied:new Set(['validated','failed']),
  validated:new Set(),rejected:new Set(),failed:new Set()
 };
 export async function updateProposalStatus(proposalId,status,note=''){
  if(!PROPOSAL_STATES.has(status))throw Error('Estado de propuesta no válido');
  return db.tx(['proposals'],async o=>{const old=await o.proposals.get(proposalId);if(!old)throw Error('Propuesta no encontrada');
   if(!NEXT[old.status]?.has(status))throw Error('Transición no permitida: '+old.status+' → '+status);
-  const at=stamp(),history=[...(Array.isArray(old.history)?old.history:[]),{from:old.status,to:status,at,note:text(note,1000,'Nota')}];
+  const detail=text(note,1000,'Nota',old.status==='applied'&&(status==='validated'||status==='failed'));
+  const at=stamp(),history=[...(Array.isArray(old.history)?old.history:[]),{from:old.status,to:status,at,note:detail}];
   const next={...old,status,approvalNote:text(note,1000,'Nota'),history,updatedAt:at,revision:(old.revision||1)+1};
   await o.proposals.put(next);return next});
 }
@@ -205,13 +211,55 @@ export async function ensureInitialLessons(){
  }
  return added;
 }
-export async function proposeFromIssue(projectId,versionId,issue){
- const g=guidanceForIssue(issue),related=await findRelevantLessons(projectId,issue),historical=await findHistoricalLessons(projectId,issue),title='Revisar: '+String(issue?.code||'hallazgo').slice(0,120),problem=[issue?.path,issue?.line?'línea '+issue.line:null,issue?.detail||issue?.code].filter(Boolean).join(' · ');
- const previous=(await listProposals(projectId)).find(x=>x.sourceVersionId===versionId&&x.title===title&&x.problem===problem);
+export async function proposeFromIssue(projectId,versionId,issue,{reasoner=reasonAboutIssue,isCurrent}={}){
+ if(typeof reasoner!=='function')throw Error('El razonador local no está disponible');
+ const assertCurrent=async()=>{if(typeof isCurrent==='function'&&!await isCurrent())throw Error('El proyecto cambió durante el razonamiento. Se detuvo la generación para no guardar una propuesta obsoleta.');};
+ await assertCurrent();
+ const analysis=await reasoner(projectId,versionId,issue);
+ await assertCurrent();
+ const previous=(await listProposals(projectId)).find(x=>x.sourceVersionId===versionId&&x.title===analysis.title&&x.problem===analysis.problem);
  if(previous)return previous;
- return createProposal({projectId,sourceVersionId:versionId,title,
-  problem,
-  evidence:'Hallazgo del analizador local. Es una señal para revisar, no una demostración de defecto.',
-  cause:g.cause,recommendation:g.recommendation,tests:g.tests,confidence:g.confidence,
-  affectedFiles:issue?.path?[issue.path]:[],relatedLessons:related,historicalLessons:historical,risks:'La sugerencia es heurística. No aplicar cambios sin revisar el archivo y confirmar el contexto.'});
+ await assertCurrent();
+ return createProposal({...analysis,projectId,sourceVersionId:versionId,
+  patchHint:{code:issue.code||'',path:issue.path||'',line:issue.line||null},
+  alternatives:analysis.alternatives.join(' '),
+  risks:analysis.risks+' Hipótesis alternativas: '+analysis.alternatives.join(' ')+' Razonamiento: '+analysis.reasoning.join(' ')});
+}
+
+ 
+// Razonamiento local explicable: separa señales observadas de hipótesis y recomendaciones.
+export async function reasonAboutIssue(projectId,versionId,issue={}, {signal}={}){
+ if(!projectId||typeof projectId!=='string'||!versionId||typeof versionId!=='string')throw Error('Se necesita un proyecto y una versión de origen');
+ if(!issue||typeof issue!=='object'||Array.isArray(issue))throw Error('El hallazgo no tiene un formato válido');
+ if(signal?.aborted)throw Error('Razonamiento cancelado');
+ const guidance=guidanceForIssue(issue);
+ const [relatedLessons,historicalLessons]=await Promise.all([findRelevantLessons(projectId,issue),findHistoricalLessons(projectId,issue)]);
+ if(signal?.aborted)throw Error('Razonamiento cancelado');
+ const code=String(issue.code||'hallazgo').trim()||'hallazgo';
+ const path=typeof issue.path==='string'?issue.path:'';
+ const line=Number.isSafeInteger(issue.line)&&issue.line>0?issue.line:null;
+ const observedFacts=['El analizador local señaló «'+code+'»'+(path?' en '+path:'')+(line?' (línea '+line+')':'')+'.'];
+ if(typeof issue.detail==='string'&&issue.detail.trim())observedFacts.push('Detalle del analizador: '+issue.detail.trim());
+ const sourceContext=typeof issue.sourceContext==='string'?redactSecrets(issue.sourceContext.slice(0,1800)).value:'';
+ if(sourceContext)observedFacts.push('Contexto de código leído del archivo (fragmento acotado; no fue ejecutado):\\n'+sourceContext);
+ observedFacts.push('La señal estática no demuestra por sí sola que exista un defecto.');
+ const verified=relatedLessons.filter(x=>x.status==='verified');
+ const experimental=relatedLessons.filter(x=>x.status==='experimental');
+ const hypotheses=[guidance.cause];
+ const alternatives=['El patrón puede ser intencional.','La regla estática puede haber interpretado un fragmento sin todo su contexto.','La causa real puede encontrarse en otra parte del proyecto.'];
+ const reasoning=[
+  'Se parte de una señal estática; no se ejecutó ni modificó el proyecto.',
+  'Se compararon '+relatedLessons.length+' lección(es) vigente(s) y '+historicalLessons.length+' experiencia(s) histórica(s).',
+  verified.length?'Existe conocimiento relacionado verificado, pero hay que confirmar que el contexto coincide.':experimental.length?'Solo hay experiencias experimentales relacionadas; no son soluciones confirmadas.':'No se encontró corroboración en la memoria.',
+  sourceContext?'Se leyó un fragmento acotado del archivo señalado; no se ejecutó ni se inspeccionó todo el proyecto.':'No se recibió un fragmento de código utilizable; hace falta inspeccionar el archivo antes de preparar un cambio.',
+  'Se recomienda inspeccionar y probar antes de preparar cualquier cambio.'
+ ];
+ const risks=['Razonamiento local basado en reglas y memoria; no demuestra la causa.','No se ejecutó el proyecto ni se inspeccionó todo su contexto.',...(sourceContext?['El fragmento leído es limitado y puede omitir dependencias o llamadas relevantes.']:[]),...historicalLessons.map(x=>'Advertencia: «'+x.title+'» está '+x.status+' y no debe reutilizarse como solución vigente.')].join(' ');
+ return {projectId,sourceVersionId:versionId,title:'Revisar: '+code.slice(0,120),
+  problem:[path,line?'línea '+line:null,issue.detail||code].filter(Boolean).join(' · '),
+  evidence:observedFacts.join(' '),observedFacts,hypotheses,alternatives,
+  cause:guidance.cause,recommendation:guidance.recommendation+' Inspecciona el archivo y confirma la causa antes de proponer un parche.',
+  tests:guidance.tests+' Registra el resultado real y el entorno de prueba.',
+  risks,reasoning,confidence:verified.length?'moderate':'low',
+  relatedLessons,historicalLessons,affectedFiles:path?[path]:[]};
 }

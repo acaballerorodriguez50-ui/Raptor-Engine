@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import * as db from '../db.js';
 import {
  saveLesson,listLessons,updateLessonState,createProposal,listProposals,
- updateProposalStatus,proposeFromIssue,findRelevantLessons,findHistoricalLessons,
+ updateProposalStatus,proposeFromIssue,reasonAboutIssue,findRelevantLessons,findHistoricalLessons,
  ensureInitialLessons
 } from '../learning.js';
+import { buildSafeDebuggerPatch,buildExternalContextFromProposal } from '../learning-ui.js';
 
 let activeDb;
 beforeEach(async()=>{await db.close();activeDb=db.TEMP+crypto.randomUUID().replaceAll('-','');db.use(activeDb)});
@@ -15,6 +16,31 @@ afterEach(async()=>{await db.close();await db.dropTemp(activeDb);db.use('oc-assi
 const executed={executed:true,result:'passed',date:'2026-12-07',environment:'Node / fake-indexeddb',evidence:'Prueba automatizada aislada superada'};
 const projectLesson=(projectId,title,extra={})=>saveLesson({scope:'project',projectId,title,observations:'Observación documentada',tests:'Prueba descrita',...extra});
 const deleteLesson=async id=>{const d=await db.open();await new Promise((resolve,reject)=>{const tx=d.transaction(['lessons'],'readwrite');tx.objectStore('lessons').delete(id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)})};
+
+test('el contexto externo de propuestas excluye rutas y fragmentos de código',()=>{
+ const packed=buildExternalContextFromProposal({
+  title:'Revisar: Depuración',problem:'src/privado/secreto.js · línea 42 · debugger',
+  evidence:'Código privado: const apiKey="valor-secreto";',
+  patchHint:{code:'Depuración',path:'src/privado/secreto.js',line:42},
+  hypotheses:['Quedó una instrucción de depuración.'],recommendation:'Inspeccionar antes de cambiar.',
+  tests:'Volver a ejecutar las pruebas.'
+ });
+ const serialized=JSON.stringify(packed);
+ assert.match(packed.issueSummary,/Depuración/);
+ assert.match(packed.evidence,/análisis estático/);
+ assert.ok(!serialized.includes('src/privado/secreto.js'));
+ assert.ok(!serialized.includes('valor-secreto'));
+ assert.ok(!serialized.includes('debugger'));
+ assert.ok(!serialized.includes('línea 42'));
+});
+
+test('las categorías desconocidas no se copian al contexto externo',()=>{
+ const packed=buildExternalContextFromProposal({patchHint:{code:'dato privado',path:'secreto.js'},problem:'secreto.js',evidence:'fragmento'});
+ assert.equal(packed.issueSummary,'Se solicita revisar una señal del análisis local.');
+ assert.ok(!JSON.stringify(packed).includes('dato privado'));
+ assert.ok(!JSON.stringify(packed).includes('secreto.js'));
+ assert.ok(!JSON.stringify(packed).includes('fragmento'));
+});
 
 test('separa lecciones privadas y reutilizables entre proyectos',async()=>{
  const local=await projectLesson('project-A','Privada A');
@@ -64,7 +90,7 @@ test('las propuestas heurísticas se deduplican y enlazan lecciones vigentes',as
  await saveLesson({scope:'reusable',title:'Eval JS',tags:['eval','js'],observations:'Obs',tests:'Prueba',testRun:executed,status:'verified'});
  const issue={code:'Eval',path:'src/app.js',line:3,detail:'Se encontró eval()'};
  const first=await proposeFromIssue('project-A','project-A:1',issue),again=await proposeFromIssue('project-A','project-A:1',issue);
- assert.equal(first.id,again.id);assert.equal(first.relatedLessons.length,1);assert.equal(first.relatedLessons[0].author,'user');assert.equal(first.relatedLessons[0].source.type,'manual');assert.equal(first.relatedLessons[0].verifiedBy,'user');
+ assert.equal(first.id,again.id);assert.deepEqual(first.patchHint,{code:'Eval',path:'src/app.js',line:3});assert.equal(first.relatedLessons.length,1);assert.equal(first.relatedLessons[0].author,'user');assert.equal(first.relatedLessons[0].source.type,'manual');assert.equal(first.relatedLessons[0].verifiedBy,'user');
  assert.equal((await listProposals('project-A')).length,1);
 });
 
@@ -212,9 +238,10 @@ test('la tabla completa de transiciones de propuestas coincide con el contrato',
  await assert.rejects(updateProposalStatus(main.id,'validated'),/Transición no permitida/);
  const prepared=await updateProposalStatus(main.id,'prepared');
  await assert.rejects(updateProposalStatus(main.id,'rejected'),/Transición no permitida/);
- const validated=await updateProposalStatus(main.id,'validated');
- for(const terminal of ['proposed','approved-for-preparation','prepared','failed','rejected'])await assert.rejects(updateProposalStatus(main.id,terminal),/Transición no permitida/);
- assert.equal(validated.status,'validated');assert.equal(validated.history.length,4);
+ const applied=await updateProposalStatus(main.id,'applied','Cambio guardado e integridad comprobada; sin pruebas funcionales.');
+ const validated=await updateProposalStatus(main.id,'validated','Pruebas funcionales descritas y superadas.');
+ for(const terminal of ['proposed','approved-for-preparation','prepared','applied','failed','rejected'])await assert.rejects(updateProposalStatus(main.id,terminal),/Transición no permitida/);
+ assert.equal(applied.status,'applied');assert.equal(validated.status,'validated');assert.equal(validated.history.length,5);
  const rejected=await make();await updateProposalStatus(rejected.id,'rejected');
  await assert.rejects(updateProposalStatus(rejected.id,'approved-for-preparation'),/Transición no permitida/);
  const failed=await make();await updateProposalStatus(failed.id,'approved-for-preparation');await updateProposalStatus(failed.id,'prepared');
@@ -234,4 +261,133 @@ test('la procedencia también se somete a redacción de posibles secretos',async
  assert.ok(!item.source.context.includes('AbCdEfGh1234567890'));
  assert.ok(item.source.context.includes('REDACTADO'));
  assert.ok(item.redactedFields.includes('source'));
+});
+
+
+test('el razonamiento local separa hechos, hipótesis y alternativas sin guardar ni modificar datos',async()=>{
+ const before=await listProposals('reasoning-project');
+ const result=await reasonAboutIssue('reasoning-project','reasoning-project:1',{code:'Eval',path:'src/app.js',line:8,detail:'Se encontró eval()'});
+ assert.equal(result.confidence,'low');
+ assert.match(result.evidence,/señal estática no demuestra/i);
+ assert.equal(result.observedFacts.length,3);
+ assert.equal(result.hypotheses.length,1);
+ assert.ok(result.alternatives.some(x=>/intencional/i.test(x)));
+ assert.ok(result.reasoning.some(x=>/no se ejecutó/i.test(x)));
+ assert.equal((await listProposals('reasoning-project')).length,before.length);
+});
+
+test('el razonamiento consulta lecciones vigentes e históricas sin reutilizar fallos',async()=>{
+ const verified=await saveLesson({scope:'reusable',title:'Uso de eval revisado',tags:['eval','js'],status:'verified',observations:'Se comprobó el contexto',tests:'Prueba documentada',testRun:executed});
+ const failed=await saveLesson({scope:'reusable',title:'Sustitución insegura de eval',tags:['eval','js'],status:'failed',observations:'La sustitución rompió el comportamiento'});
+ const result=await reasonAboutIssue('reasoning-project','reasoning-project:2',{code:'Eval',path:'src/app.js',line:4,detail:'Se encontró eval()'});
+ assert.ok(result.relatedLessons.some(x=>x.id===verified.id));
+ assert.ok(!result.relatedLessons.some(x=>x.id===failed.id));
+ assert.ok(result.historicalLessons.some(x=>x.id===failed.id));
+ assert.equal(result.confidence,'moderate');
+ assert.match(result.risks,/Sustitución insegura de eval/);
+ assert.match(result.recommendation,/confirma la causa/i);
+});
+
+test('el razonamiento rechaza entradas sin proyecto o versión de origen',async()=>{
+ await assert.rejects(reasonAboutIssue('','version',{code:'Eval'}),/proyecto y una versión/i);
+ await assert.rejects(reasonAboutIssue('project','',{}),/proyecto y una versión/i);
+ await assert.rejects(reasonAboutIssue('project','version',null),/formato válido/i);
+});
+
+test('el razonamiento incorpora un fragmento real acotado y redacta secretos antes de exponerlo',async()=>{
+ const secret='ghp_abcdefghijklmnopqrstuvwxyz1234567890';
+ const source='const a = 1;\nconst b = 2;\nconst c = 3;\nconst result = eval(input);\nconst d = 5;\nconst e = 6;\nconst f = 7;';
+ const fragment='  1 | '+source.split('\n')[0]+'\n  2 | '+source.split('\n')[1]+'\n  3 | '+source.split('\n')[2]+'\n> 4 | '+source.split('\n')[3]+'\n  5 | '+source.split('\n')[4]+'\n  6 | '+source.split('\n')[5]+'\n  7 | '+source.split('\n')[6];
+ const result=await reasonAboutIssue('reasoning-context','reasoning-context:1',{code:'Eval',path:'src/app.js',line:4,detail:'Se encontró eval()',sourceContext:fragment+'\nconst token = "'+secret+'";'});
+ assert.match(result.evidence,/const result = eval/);
+ assert.match(result.evidence,/CONTEXTO|Contexto de código leído/i);
+ assert.ok(!result.evidence.includes(secret));
+ assert.match(result.evidence,/TOKEN GITHUB REDACTADO/);
+ assert.match(result.risks,/fragmento leído es limitado/i);
+ assert.ok(result.evidence.length<3000);
+});
+
+test('el razonamiento funciona sin fragmento cuando el archivo no está disponible',async()=>{
+ const result=await reasonAboutIssue('reasoning-context','reasoning-context:2',{code:'Eval',path:'missing.js',line:10});
+ assert.doesNotMatch(result.evidence,/Contexto de código leído/);
+ assert.match(result.reasoning.join(' '),/No se recibió un fragmento/i);
+});
+
+test('una propuesta preparada puede volver a autorizarse sin aplicar código',async()=>{
+ const p=await createProposal({projectId:'patch-flow',title:'Revisar debugger',problem:'src/app.js línea 2',evidence:'Hallazgo estático',recommendation:'Retirar si no es intencional',patchHint:{code:'Depuración',path:'src/app.js',line:2}});
+ await updateProposalStatus(p.id,'approved-for-preparation','Autorizada para preparar');
+ const prepared=await updateProposalStatus(p.id,'prepared','Diff preparado; no guardado');
+ assert.equal(prepared.status,'prepared');
+ const retry=await updateProposalStatus(p.id,'approved-for-preparation','El usuario descartó el diff y desea reintentar');
+ assert.equal(retry.status,'approved-for-preparation');
+ assert.equal(retry.history.length,4);
+ assert.deepEqual(retry.patchHint,{code:'Depuración',path:'src/app.js',line:2});
+});
+
+test('solo prepara la eliminación de una instrucción debugger aislada y única',()=>{
+ const safe=buildSafeDebuggerPatch('const a = 1;\ndebugger;\nconst b = 2;',2);
+ assert.deepEqual(safe,{find:'debugger;\n',replace:''});
+ assert.equal(buildSafeDebuggerPatch('const note = "debugger;";',1),null);
+ assert.equal(buildSafeDebuggerPatch('// debugger;\nconst a = 1;',1),null);
+ assert.equal(buildSafeDebuggerPatch('debugger;\ndebugger;\n',1),null);
+ assert.equal(buildSafeDebuggerPatch('debugger;\r\nconst a = 1;',1).find,'debugger;\r\n');
+ assert.equal(buildSafeDebuggerPatch('debugger;',2),null);
+});
+
+test('un cambio preparado pasa a guardado y exige evidencia para validarse',async()=>{
+ const p=await createProposal({projectId:'applied-flow',title:'Cambio seguro',problem:'Retirar debugger',evidence:'Instrucción aislada',recommendation:'Eliminar línea'});
+ await updateProposalStatus(p.id,'approved-for-preparation','Autorizada');
+ await updateProposalStatus(p.id,'prepared','Diff listo');
+ const applied=await updateProposalStatus(p.id,'applied','El usuario aceptó el cambio y la integridad del snapshot fue comprobada; no hubo pruebas funcionales.');
+ assert.equal(applied.status,'applied');
+ await assert.rejects(updateProposalStatus(p.id,'validated',''),/obligatorio/);
+ const validated=await updateProposalStatus(p.id,'validated','Prueba manual de arranque y navegación superada en entorno registrado.');
+ assert.equal(validated.status,'validated');
+});
+
+
+test('reasonAboutIssue respeta una cancelación recibida antes de consultar la memoria',async()=>{
+ const controller=new AbortController();controller.abort();
+ await assert.rejects(reasonAboutIssue('cancelled-project','cancelled-project:1',{code:'Eval'},{signal:controller.signal}),/Razonamiento cancelado/);
+});
+
+test('proposeFromIssue descarta el razonamiento si el proyecto dejó de estar vigente',async()=>{
+ let checks=0;
+ await assert.rejects(proposeFromIssue('stale-project','stale-project:1',{code:'Eval'}, {
+  isCurrent:async()=>++checks===1,
+  reasoner:async()=>({title:'Propuesta obsoleta',problem:'El proyecto cambió',evidence:'Hecho',recommendation:'No guardar'})
+ }),/proyecto cambió durante el razonamiento/i);
+ assert.equal(checks,2);
+ assert.equal((await listProposals('stale-project')).length,0);
+});
+
+test('proposeFromIssue usa el razonador inyectado una sola vez y conserva su resultado',async()=>{
+ let calls=0;
+ const issue={code:'Eval',path:'src/app.js',line:9,detail:'Se encontró eval()'};
+ const result=await proposeFromIssue('central-core','central-core:1',issue,{
+  reasoner:async(projectId,versionId,currentIssue)=>{
+   calls++;
+   assert.equal(projectId,'central-core');
+   assert.equal(versionId,'central-core:1');
+   assert.equal(currentIssue,issue);
+   return {
+    title:'Revisar: Eval',problem:'src/app.js · línea 9 · Se encontró eval()',
+    evidence:'Hecho observado',observedFacts:['Hecho observado'],
+    hypotheses:['Hipótesis prudente'],alternatives:['Puede ser intencional.'],
+    reasoning:['No se ejecutó el proyecto.'],cause:'Causa posible',
+    recommendation:'Inspeccionar antes de cambiar',tests:'Probar tras revisar',
+    risks:'No es un diagnóstico confirmado.',confidence:'low',
+    relatedLessons:[],historicalLessons:[],affectedFiles:['src/app.js']
+   };
+  }
+ });
+ assert.equal(calls,1);
+ assert.deepEqual(result.observedFacts,['Hecho observado']);
+ assert.deepEqual(result.hypotheses,['Hipótesis prudente']);
+ assert.deepEqual(result.reasoning,['No se ejecutó el proyecto.']);
+ assert.match(result.alternatives,/intencional/);
+ const stored=(await listProposals('central-core'))[0];
+ assert.deepEqual(stored.observedFacts,['Hecho observado']);
+ assert.deepEqual(stored.hypotheses,['Hipótesis prudente']);
+ assert.deepEqual(stored.reasoning,['No se ejecutó el proyecto.']);
 });

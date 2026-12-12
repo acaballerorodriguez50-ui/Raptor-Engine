@@ -22,12 +22,68 @@ export async function inspectSnapshot(s,pid,allowLegacy=false){
  const hash=await th(tree);if(s.th!==undefined&&(!isHash(s.th)||s.th!==hash))return{ok:false,files:0,th:null};
  return{ok:true,files:names.length,th:hash};
 }
+// Repara únicamente un contador numérico atrasado cuando el historial permite reconstruirlo sin ambigüedad.
+async function repairProjectSequence(pid){
+ return db.tx(['projects','snaps','meta'],async o=>{
+  const project=await o.projects.get(pid);
+  if(!project||project.id!==pid)throw Error('Proyecto inexistente o con identificador no válido');
+  const history=await o.snaps.byP(pid);
+  // Si hay metadatos de versión ambiguos, no se infiere nada automáticamente.
+  if(history.some(s=>s?.pid!==pid||!Number.isSafeInteger(s.n)||s.n<1||s.id!==pid+':'+s.n))
+   return{status:'blocked'};
+  const maxN=history.reduce((m,s)=>Math.max(m,s.n),0);
+  // La reparación solo es inequívoca si existe exactamente una versión por número
+  // desde #1 hasta la última. Un hueco o duplicado requiere revisión, no inferencia.
+  if(history.length!==maxN)return{status:'blocked'};
+  if(project.seq===undefined||!Number.isSafeInteger(project.seq)||project.seq<0||maxN<=project.seq)
+   return{status:'unchanged'};
+  const previousSeq=project.seq,head=history.reduce((a,b)=>!a||b.n>a.n?b:a,null);
+  const key='repair-project-seq:'+pid+':'+crypto.randomUUID();
+  const record={k:key,op:'repair-project-seq',st:'applied',projectId:pid,previousSeq,repairedSeq:maxN,
+   headId:head?.id||null,headN:maxN,historyCount:history.length,t:Date.now(),boot:BOOT};
+  await o.meta.add(record);
+  await o.projects.put({...project,seq:maxN});
+  const verified=await o.projects.get(pid);
+  if(!verified||verified.seq!==maxN)throw Error('No se pudo verificar la reparación del contador; la transacción se revirtió.');
+  return{status:'repaired',key,previousSeq,repairedSeq:maxN,headId:record.headId};
+ });
+}
+// Si el guardado posterior falla, revierte solo si nadie creó una versión después del punto examinado.
+async function rollbackProjectSequenceRepair(repair){
+ if(!repair?.key)return false;
+ return db.tx(['projects','snaps','meta'],async o=>{
+  const record=await o.meta.get(repair.key),project=await o.projects.get(repair.projectId);
+  if(!record||record.st!=='applied'||!project||project.seq!==record.repairedSeq)return false;
+  const history=await o.snaps.byP(repair.projectId),maxN=history.reduce((m,s)=>Number.isSafeInteger(s?.n)&&s.n>m?s.n:m,0);
+  const head=history.reduce((a,b)=>!a||Number.isSafeInteger(b?.n)&&b.n>a.n?b:a,null);
+  if(maxN!==record.headN||history.length!==record.historyCount||head?.id!==record.headId)return false;
+  await o.projects.put({...project,seq:record.previousSeq});
+  await o.meta.put({...record,st:'reverted',revertedAt:Date.now()});
+  const verified=await o.projects.get(repair.projectId);
+  if(!verified||verified.seq!==record.previousSeq)throw Error('No se pudo verificar la reversión del contador.');
+  return true;
+ });
+}
+// Avisos persistentes: una reparación no notificada antes de cerrar la PWA se muestra al volver a abrirla.
+export async function pendingSequenceRepairs(){
+ return(await db.all('meta')).filter(x=>x?.op==='repair-project-seq'&&!x.reportedAt&&['applied','committed','reverted'].includes(x.st))
+  .sort((a,b)=>(a.t||0)-(b.t||0));
+}
+export async function markSequenceRepairReported(key){
+ if(typeof key!=='string'||!key)return false;
+ return db.tx(['meta'],async o=>{
+  const row=await o.meta.get(key);
+  if(!row||row.op!=='repair-project-seq'||row.reportedAt)return false;
+  await o.meta.put({...row,reportedAt:Date.now()});return true;
+ });
+}
 export async function commit(pid,files,msg,kind='dev',expectedHeadId=null){
  const ks=Object.keys(files),tree=nul(),bl=nul();let tot=0;if(!ks.length)throw Error('Sin archivos');if(ks.length>LIM.files)throw Error('Demasiados archivos');
  if(!['dev','restore'].includes(kind))throw Error('Tipo de versión no válido');
  for(const p of ks)checkPath(p);checkCollisions(ks);
  for(const p of ks){const b=files[p];if(!(b instanceof Uint8Array))throw Error('Contenido no válido: '+p);if(b.length>LIM.one||(tot+=b.length)>LIM.total)throw Error('Proyecto demasiado grande');const h=await sha(b);tree[p]=h;bl[h]=b}
  const t=await th(tree);
+ const repair=await repairProjectSequence(pid);
  // Contenido, instantánea y contador se confirman en UNA transacción.
  // Si cualquier escritura falla, IndexedDB revierte también los blobs nuevos: no deja contenido huérfano.
  try{const s=await db.tx(['blobs','projects','snaps'],async o=>{
@@ -41,8 +97,20 @@ export async function commit(pid,files,msg,kind='dev',expectedHeadId=null){
   if(expectedHeadId!==null&&expectedHeadId!==pid+':'+currentSeq)throw Error('El proyecto cambió mientras se preparaba la operación. No se guardó nada; vuelve a revisar la versión más reciente.');
   const n=currentSeq+1,s={id:pid+':'+n,pid,n,parent:n-1,ts:Date.now(),msg:redactSecrets(String(msg)).value.slice(0,200),kind,tree,th:t};
   await o.snaps.add(s);pr.seq=n;await o.projects.put(pr);return s});
-  await log('info',`#${s.n} [${kind}] ${s.msg}`);return s}
- catch(e){await log('error','commit falló: '+e.message);throw e}}
+  if(repair.status==='repaired'){
+   await db.tx(['meta'],async o=>{const record=await o.meta.get(repair.key);if(record?.st==='applied')await o.meta.put({...record,st:'committed',committedVersionId:s.id,committedAt:Date.now()})})
+    .catch(e=>log('error','no se pudo cerrar el registro de reparación del contador: '+e.message));
+   await log('warn',`reparación automática: contador de ${pid} ajustado de ${repair.previousSeq} a ${repair.repairedSeq} a partir de ${repair.headId}`);
+  }
+  await log('info',`#${s.n} [${kind}] ${s.msg}`);
+  return repair.status==='repaired'?{...s,sequenceRepair:repair}:s}
+ catch(e){
+  if(repair.status==='repaired'){
+   try{const reverted=await rollbackProjectSequenceRepair({...repair,projectId:pid});
+    await log(reverted?'warn':'error',reverted?'reparación del contador revertida porque el guardado no se completó':'no se pudo revertir el contador: el historial cambió después de la reparación');
+   }catch(rollbackError){await log('error','falló la reversión de la reparación del contador: '+rollbackError.message)}
+  }
+  await log('error','commit falló: '+e.message);throw e}}
 export async function read(sid){const s=await db.get('snaps',sid);if(!s)throw Error('Versión inexistente');
  // Validar la estructura antes de consultar blobs: una instantánea dañada nunca debe guiar una restauración.
  if(!s||typeof s!=='object'||typeof s.pid!=='string'||!s.pid||!Number.isInteger(s.n)||s.n<1||s.id!==s.pid+':'+s.n)throw Error('Metadatos de versión no válidos');
@@ -78,23 +146,21 @@ export async function beginGitHubImport({owner,repo,requestedRef}){
   await o.meta.put(record);return record;
  });
 }
-export async function updateGitHubImport(record,patch={}){
+// Una sola ruta transaccional mantiene la concesión; el heartbeat no modifica datos de progreso.
+async function touchGitHubImport(record,patch={},strict=false){
  return db.tx(['meta'],async o=>{
   const current=await o.meta.get(record.k);
-  if(!current||current.idempotencyKey!==record.idempotencyKey||current.attemptId!==record.attemptId)throw Error('La operación de importación fue reemplazada por un intento más reciente.');
+  if(!current||current.idempotencyKey!==record.idempotencyKey||current.attemptId!==record.attemptId){
+   if(strict)throw Error('La operación de importación fue reemplazada por un intento más reciente.');
+   return null;
+  }
   if(current.st!=='start')return current;
   const now=Date.now(),next={...current,...patch,t:now,heartbeatAt:now};
   await o.meta.put(next);return next;
  });
 }
-export async function heartbeatGitHubImport(record){
- return db.tx(['meta'],async o=>{
-  const current=await o.meta.get(record.k);
-  if(!current||current.idempotencyKey!==record.idempotencyKey||current.attemptId!==record.attemptId||current.st!=='start')return current||null;
-  const now=Date.now(),next={...current,t:now,heartbeatAt:now};
-  await o.meta.put(next);return next;
- });
-}
+export const updateGitHubImport=(record,patch={})=>touchGitHubImport(record,patch,true);
+export const heartbeatGitHubImport=record=>touchGitHubImport(record);
 export async function finishGitHubImport(record,state,extra={}){
  if(!['done','failed','interrupted'].includes(state))throw Error('Estado de importación no válido.');
  return db.tx(['meta'],async o=>{
@@ -115,7 +181,7 @@ export async function restore(pid,sid){
  try{const before=await commit(pid,cur,'Punto de restauración previo a restaurar #'+n,'restore',head.id);checkpoint=before;
   const s=await commit(pid,target,'Restaurado desde #'+n,'dev',before.id);await read(s.id);
   if(s.th!==await th(tg.tree))throw Error('La restauración no coincide con el original');
-  await meta({...j,st:'done'});return s}
+  await meta({...j,st:'done'});return before.sequenceRepair?{...s,sequenceRepair:before.sequenceRepair}:s}
  catch(e){const detail=String(e.message).slice(0,200);
   await meta({...j,st:'failed',checkpointId:checkpoint?.id||null,checkpointN:checkpoint?.n||null,err:detail}).catch(()=>{});
   await log('error','restauración falló: '+detail);
@@ -123,40 +189,43 @@ export async function restore(pid,sid){
   throw e}}
 // Recupera solo operaciones vencidas. GitHub usa una concesión renovada por heartbeat;
 // cada transición vuelve a leer el registro dentro de una transacción para no pisar un "done" concurrente.
-export async function recover(){
+export async function recoverDetailed(){
  const now=Date.now(),all=await db.all('meta');
  const candidates=all.filter(x=>x.op&&x.st==='start'&&x.boot!==BOOT&&
   now-(x.op==='github-import'?(x.heartbeatAt||x.t||0):(x.t||0))>=(x.op==='github-import'?GITHUB_IMPORT_LEASE_MS:30000));
- let interrupted=0;
+ const report={checked:candidates.length,confirmed:0,interrupted:0,results:[]};
  for(const x of candidates){
+  let state=null,detail='';
   if(x.op==='github-import'&&typeof x.projectId==='string'){
    const project=await db.get('projects',x.projectId),versions=project?await snaps(x.projectId):[];
    const legacyKey=typeof x.idempotencyKey==='string'&&/^[0-9a-f-]{36}$/i.test(x.idempotencyKey);
-   const operationMatches=project?.source?.idempotencyKey===x.idempotencyKey||
-    (!project?.source?.idempotencyKey&&legacyKey);
+   const operationMatches=project?.source?.idempotencyKey===x.idempotencyKey||(!project?.source?.idempotencyKey&&legacyKey);
    const imported=project?.source?.type==='github'&&project.source.owner===x.owner&&project.source.repo===x.repo&&
-    operationMatches&&(!x.commitSha||project.source.commitSha===x.commitSha)&&
-    (!x.treeSha||project.source.treeSha===x.treeSha)&&versions.some(s=>s.pid===x.projectId&&
-     (s.source?.commitSha===project.source.commitSha||(s.n===1&&!s.source)));
-   const state=await db.tx(['meta'],async o=>{
+    operationMatches&&(!x.commitSha||project.source.commitSha===x.commitSha)&&(!x.treeSha||project.source.treeSha===x.treeSha)&&
+    versions.some(s=>s.pid===x.projectId&&(s.source?.commitSha===project.source.commitSha||(s.n===1&&!s.source)));
+   state=await db.tx(['meta'],async o=>{
     const current=await o.meta.get(x.k);
     if(!current||current.st!=='start'||current.boot===BOOT||current.attemptId!==x.attemptId||
        now-(current.heartbeatAt||current.t||0)<GITHUB_IMPORT_LEASE_MS)return null;
-    await o.meta.put({...current,st:imported?'done':'interrupted',recoveredAt:now});return imported?'done':'interrupted';
+    await o.meta.put({...current,st:imported?'done':'interrupted',recoveredAt:now});return imported?'confirmed':'interrupted';
    });
-   if(state==='interrupted'){interrupted++;await log('warn','importación GitHub interrumpida: '+x.owner+'/'+x.repo)}
-   else if(state==='done')await log('info','importación GitHub confirmada al recuperar '+x.projectId);
+   detail=state==='confirmed'?'El proyecto y su versión coinciden con la importación registrada.':'No se pudo confirmar que la importación terminara; se conservó el proyecto y se marcó la operación como interrumpida.';
   }else{
-   const changed=await db.tx(['meta'],async o=>{
+   state=await db.tx(['meta'],async o=>{
     const current=await o.meta.get(x.k);
-    if(!current||current.st!=='start'||current.boot===BOOT||now-(current.t||0)<30000)return false;
-    await o.meta.put({...current,st:'interrupted'});return true;
+    if(!current||current.st!=='start'||current.boot===BOOT||now-(current.t||0)<30000)return null;
+    await o.meta.put({...current,st:'interrupted',recoveredAt:now});return 'interrupted';
    });
-   if(changed){interrupted++;await log('warn','operación interrumpida: '+x.op+' '+x.sid)}
+   detail='Se detectó una operación vencida. Se registró como interrumpida; no se reconstruyeron ni modificaron archivos.';
   }
+  if(state==='confirmed'){report.confirmed++;await log('info','importación GitHub confirmada al recuperar '+x.projectId)}
+  else if(state==='interrupted'){report.interrupted++;await log('warn','operación interrumpida: '+x.op+' '+(x.sid||x.projectId||''))}
+  if(state)report.results.push({key:x.k,operation:x.op,state,projectId:x.projectId||x.pid||null,detail});
  }
- return interrupted;
+ return report;
 }
+// Compatibilidad: consumidores anteriores siguen recibiendo el número de operaciones interrumpidas.
+export async function recover(){return(await recoverDetailed()).interrupted;}
 export async function verifyZip(u8,parsedEntries=null){const z=parsedEntries||unzip(u8),m=z['MANIFEST.json'];if(!m)throw Error('Falta MANIFEST.json');if(m.length>LIM.man)throw Error('Manifiesto demasiado grande');
  let man;try{man=JSON.parse(dec.decode(m))}catch{throw Error('Manifiesto ilegible')}
  if(!man||typeof man!=='object'||man.app!=='oc-assistant'||![1,FMT].includes(man.v))throw Error('Formato no compatible (v'+(man&&man.v)+')');
@@ -181,8 +250,8 @@ export async function makeBackup(sid){const s=await db.get('snaps',sid);if(!s)th
  for(const p in f){z['files/'+p]=f[p];bytes+=f[p].length}
  const man={app:'oc-assistant',v:FMT,project:pr.name,pid:s.pid,sid:s.id,n:s.n,ts:s.ts,created:Date.now(),msg:s.msg,kind:await kindOf(s),count:Object.keys(f).length,bytes,th:await th(s.tree),tree:s.tree};
  z['MANIFEST.json']=enc.encode(JSON.stringify(man,null,1));const blob=zip(z),u8=new Uint8Array(await blob.arrayBuffer());await verifyZip(u8);
- const rec={id:sid+'|'+await sha(u8),pid:s.pid,sid,n:s.n,th:man.th,state:'generated',tsGen:Date.now(),size:u8.length};await db.tx(['backups'],o=>o.backups.put(rec));return{blob,rec}}
-export const markDownloaded=id=>db.tx(['backups'],async o=>{const r=await o.backups.get(id);if(r&&r.state==='generated'){r.state='downloaded';r.tsDl=Date.now();await o.backups.put(r)}});
+ const rec={id:sid+'|'+await sha(u8),pid:s.pid,sid,n:s.n,th:man.th,state:'generated',tsGen:Date.now(),size:u8.length};await db.tx(['backups'],o=>o.backups.put(rec));await log('info',`copia de versión generada #${s.n} · ${s.pid}`);return{blob,rec}}
+export async function markDownloaded(id){const result=await db.tx(['backups'],async o=>{const row=await o.backups.get(id);if(row&&row.state==='generated'){row.state='downloaded';row.tsDl=Date.now();await o.backups.put(row);return{row,changed:true}}return{row:row||null,changed:false}});if(result.changed)await log('info',`descarga de copia iniciada #${result.row.n} · pendiente de verificación`);return result.row}
 // Vincula la copia a UNA versión de ESTE proyecto: por identificador exacto (sid), si no por número (n) y, si no, la más reciente con ese contenido.
 export async function confirmBackup(pid,u8,parsedEntries=null){const{man}=await verifyZip(u8,parsedEntries);
  const pr=await db.get('projects',pid);if(!pr||pr.id!==pid)throw Error('El proyecto no existe o tiene metadatos dañados; no se registró la copia');
@@ -218,13 +287,15 @@ export const needsBackup=s=>s.head>0&&(!s.verN||s.head-s.verN>=5||(s.head>s.verN
 // Copia completa de un proyecto. Reutiliza snapshots y blobs existentes; no crea otra base ni duplica blobs compartidos.
 export const PROJECT_BACKUP_LIMIT=40*1024*1024;
 const PROJECT_BACKUP_FORMAT='raptor-project-backup',PROJECT_BACKUP_VERSION=1;
+const backupCheckpoint=async(signal,onPhase,phase)=>{if(typeof onPhase==='function')onPhase(phase);await new Promise(resolve=>setTimeout(resolve,0));if(signal?.aborted)throw Error('Operación cancelada antes de la escritura final. No se modificó el proyecto.');};
 const jsonCopy=(value,label)=>{
  let text;try{text=JSON.stringify(value)}catch{throw Error(label+' contiene datos que no se pueden exportar de forma segura')}
  if(typeof text!=='string')throw Error(label+' no se puede serializar');
  try{return JSON.parse(text)}catch{throw Error(label+' no se puede leer como JSON')}
 };
 const validProjectRecord=p=>!!(p&&typeof p==='object'&&typeof p.id==='string'&&p.id&&typeof p.name==='string'&&p.name.trim()&&p.name.length<=60&&Number.isFinite(p.created)&&Number.isSafeInteger(p.seq)&&p.seq>=0);
-const projectBackupSnapshotSet=async(pid)=>{
+const projectBackupSnapshotSet=async(pid,{signal,onPhase}={})=>{
+ await backupCheckpoint(signal,onPhase,'reading-project-data');
  const raw=await db.tx(['projects','snaps','blobs','marks','lessons','proposals','meta'],async o=>{
   const project=await o.projects.get(pid),allSnaps=await o.snaps.all();
   const snapshots=allSnaps.filter(s=>s?.pid===pid||(typeof s?.id==='string'&&s.id.startsWith(pid+':')));
@@ -237,6 +308,7 @@ const projectBackupSnapshotSet=async(pid)=>{
   const blobs=nul();for(const h of hashes)blobs[h]=await o.blobs.get(h);
   return{project,snapshots,marks,lessons,proposals,activeOperations,blobs};
  },'readonly');
+ await backupCheckpoint(signal,onPhase,'checking-project-data');
  if(raw.activeOperations.length)throw Error('Hay una operación del proyecto en curso. Espera a que termine y vuelve a crear la copia completa.');
  if(!validProjectRecord(raw.project)||raw.project.id!==pid)throw Error('El proyecto no existe o sus metadatos no son coherentes. No se generó la copia.');
  const snapshots=raw.snapshots.sort((a,b)=>(a?.n||0)-(b?.n||0));
@@ -244,6 +316,7 @@ const projectBackupSnapshotSet=async(pid)=>{
  if(snapshots.length>LIM.man/80)throw Error('El historial contiene demasiadas versiones para el límite seguro del manifiesto.');
  const blobData=nul(),used=new Set();let total=0;
  for(let i=0;i<snapshots.length;i++){
+  await backupCheckpoint(signal,onPhase,'checking-history');
   const s=snapshots[i],check=await inspectSnapshot(s,pid,false);
   if(!check.ok||s.n!==i+1||s.parent!==i||!isHash(s.th)||s.th!==check.th||!['dev','restore'].includes(s.kind))
    throw Error('La versión #'+(i+1)+' no superó la validación. No se exportó un historial incompleto.');
@@ -251,6 +324,7 @@ const projectBackupSnapshotSet=async(pid)=>{
  }
  if(used.size>LIM.files)throw Error('El proyecto contiene demasiados archivos únicos para una copia completa.');
  for(const hash of used){
+  await backupCheckpoint(signal,onPhase,'checking-files');
   const value=raw.blobs[hash];if(!value)throw Error('Falta un archivo compartido del proyecto ('+hash.slice(0,12)+'). No se generó la copia.');
   const bytes=value instanceof Uint8Array?value:new Uint8Array(value);
   if(bytes.length>LIM.one||(total+=bytes.length)>PROJECT_BACKUP_LIMIT)throw Error('La copia completa supera el límite inicial de '+Math.round(PROJECT_BACKUP_LIMIT/1048576)+' MiB. No se modificó el proyecto.');
@@ -284,9 +358,11 @@ const projectBackupSnapshotSet=async(pid)=>{
   blobs:blobData,totalBytes:total
  };
 };
-export async function makeProjectBackup(pid){
+export async function makeProjectBackup(pid,{signal,onPhase,setCancellable}={}){
+ await backupCheckpoint(signal,onPhase,'preparing');
  if(typeof pid!=='string'||!pid)throw Error('Identificador de proyecto no válido.');
- const data=await projectBackupSnapshotSet(pid),descriptors=Object.keys(data.blobs).sort().map(hash=>({hash,size:data.blobs[hash].length}));
+ const data=await projectBackupSnapshotSet(pid,{signal,onPhase}),descriptors=Object.keys(data.blobs).sort().map(hash=>({hash,size:data.blobs[hash].length}));
+ await backupCheckpoint(signal,onPhase,'validating');
  const manifest={
   app:'raptor-engine',format:PROJECT_BACKUP_FORMAT,version:PROJECT_BACKUP_VERSION,createdAt:Date.now(),
   project:data.project,snapshots:data.snapshots,marks:data.marks,lessons:data.lessons,proposals:data.proposals,
@@ -297,17 +373,27 @@ export async function makeProjectBackup(pid){
  manifest.manifestHash=await sha(unsigned);
  const entries=nul();entries['PROJECT.json']=enc.encode(JSON.stringify(manifest));
  for(const hash of Object.keys(data.blobs))entries['blobs/'+hash]=data.blobs[hash];
+ await backupCheckpoint(signal,onPhase,'packing');
+ if(typeof setCancellable==='function')setCancellable(false);
  const blob=zip(entries),maxArchive=PROJECT_BACKUP_LIMIT+LIM.man+1024*1024;
  if(blob.size>maxArchive)throw Error('El ZIP supera el límite de memoria previsto. No se descargó ni se modificó el proyecto.');
+ if(typeof setCancellable==='function')setCancellable(true);
  const bytes=new Uint8Array(await blob.arrayBuffer());
- const verified=await verifyProjectBackup(bytes);
+ await backupCheckpoint(signal,onPhase,'verifying');
+ const verified=await verifyProjectBackup(bytes,null,{signal,onPhase,setCancellable});
  if(verified.manifest.manifestHash!==manifest.manifestHash)throw Error('La verificación final no coincide con el manifiesto preparado.');
+ await backupCheckpoint(signal,onPhase,'recording');
  const archiveHash=await sha(bytes),recordId='project-backup:'+pid+':'+archiveHash;
+ await backupCheckpoint(signal,onPhase,'recording');
+ if(typeof setCancellable==='function')setCancellable(false);
  await db.tx(['meta'],o=>o.meta.put({k:recordId,op:'project-backup',projectId:pid,archiveHash,state:'generated',tsGen:Date.now(),projectSeq:data.project.seq,size:blob.size,stats:manifest.stats}));
+ await log('info',`copia completa generada y autoverificada · ${data.project.name} · ${manifest.stats.versions} versiones`);
  return{blob,manifest,sha256:archiveHash,size:blob.size,stats:manifest.stats,recordId};
 }
 export async function markProjectBackupDownloaded(recordId){
- return db.tx(['meta'],async o=>{const row=await o.meta.get(recordId);if(row?.op==='project-backup'&&row.state==='generated'){row.state='downloaded';row.tsDl=Date.now();await o.meta.put(row);return row}return row||null});
+ const result=await db.tx(['meta'],async o=>{const row=await o.meta.get(recordId);if(row?.op==='project-backup'&&row.state==='generated'){row.state='downloaded';row.tsDl=Date.now();await o.meta.put(row);return{row,changed:true}}return{row:row||null,changed:false}});
+ if(result.changed)await log('info',`descarga de copia completa iniciada · ${result.row.projectId} · pendiente de verificación`);
+ return result.row;
 }
 export async function projectBackupStatus(pid){
  const rows=(await db.all('meta')).filter(x=>x?.op==='project-backup'&&x.projectId===pid&&isHash(x.archiveHash)&&['generated','downloaded','verified'].includes(x.state));
@@ -315,10 +401,14 @@ export async function projectBackupStatus(pid){
  const verified=rows.filter(x=>x.state==='verified').sort((a,b)=>(b.tsVer||0)-(a.tsVer||0));
  return{latest:rows[0]||null,verified:verified[0]||null};
 }
-export async function verifyProjectBackup(input,parsedEntries=null){
+export async function verifyProjectBackup(input,parsedEntries=null,{signal,onPhase,setCancellable}={}){
+ await backupCheckpoint(signal,onPhase,'reading');
  const bytes=input instanceof Uint8Array?input:new Uint8Array(input);
  if(bytes.length>PROJECT_BACKUP_LIMIT+LIM.man+1024*1024)throw Error('La copia supera el límite de tamaño admitido.');
- const entries=parsedEntries||unzip(bytes),manifestBytes=entries['PROJECT.json'];
+ if(!parsedEntries&&typeof setCancellable==='function')setCancellable(false);
+ const entries=parsedEntries||unzip(bytes);
+ if(!parsedEntries&&typeof setCancellable==='function')setCancellable(true);
+ const manifestBytes=entries['PROJECT.json'];
  if(!manifestBytes)throw Error('No es una copia completa de Raptor: falta PROJECT.json.');
  if(manifestBytes.length>LIM.man)throw Error('El manifiesto de la copia completa es demasiado grande.');
  let manifest;try{manifest=JSON.parse(dec.decode(manifestBytes))}catch{throw Error('El manifiesto de la copia completa no se puede leer.')}
@@ -341,6 +431,7 @@ export async function verifyProjectBackup(input,parsedEntries=null){
  }
  const snapshots=manifest.snapshots,snapshotIds=new Set(),used=new Set();
  for(let i=0;i<snapshots.length;i++){
+  await backupCheckpoint(signal,onPhase,'checking-history');
   const s=snapshots[i],check=await inspectSnapshot(s,project.id,false);
   if(!check.ok||s.n!==i+1||s.parent!==i||!isHash(s.th)||s.th!==check.th||!['dev','restore'].includes(s.kind)||snapshotIds.has(s.id))
    throw Error('El historial de la copia contiene una versión inválida o repetida.');
@@ -349,6 +440,7 @@ export async function verifyProjectBackup(input,parsedEntries=null){
  if(used.size!==descriptors.size)throw Error('El inventario de archivos no coincide con las versiones del historial.');
  const blobs=nul();
  for(const [hash,size] of descriptors){
+  await backupCheckpoint(signal,onPhase,'checking-files');
   const path='blobs/'+hash,value=entries[path];
   if(!value||value.length!==size)throw Error('Falta un archivo o su tamaño no coincide: '+hash.slice(0,12));
   if(await sha(value)!==hash)throw Error('SHA-256 incorrecto en un archivo de la copia: '+hash.slice(0,12));
@@ -415,11 +507,15 @@ const recoveredName=(base,projects)=>{
  * añade versiones/metadata que falten. Si no existe, restaura la identidad
  * original; ante un nombre ocupado, usa un nombre explícito de recuperación.
  */
-export async function restoreProjectBackup(input,parsedEntries=null,{allowUpdate=false}={}){
+export async function restoreProjectBackup(input,parsedEntries=null,{allowUpdate=false,signal,onPhase,setCancellable}={}){
+ await backupCheckpoint(signal,onPhase,'preparing-restore');
  const bytes=input instanceof Uint8Array?input:new Uint8Array(input);
- const verified=await verifyProjectBackup(bytes,parsedEntries);
+ const verified=await verifyProjectBackup(bytes,parsedEntries,{signal,onPhase});
  const manifest=verified.manifest,original=manifest.project,archiveHash=await sha(bytes);
  const restoreKey='project-restore:'+original.id+':'+archiveHash;
+ await backupCheckpoint(signal,onPhase,'ready-to-restore');
+ if(typeof setCancellable==='function')setCancellable(false);
+ if(typeof onPhase==='function')onPhase('atomic-write');
  const result=await db.tx(['projects','snaps','blobs','marks','lessons','proposals','meta'],async o=>{
   const allProjects=await o.projects.all(),existing=await o.projects.get(original.id);
   const allSnapshots=await o.snaps.all();
@@ -507,6 +603,7 @@ export async function restoreProjectBackup(input,parsedEntries=null,{allowUpdate
    addedProposals:proposalAdds.length,addedMarks:markAdds.length,
    alreadyPresent:!created&&!addedVersions&&!addedBlobs&&!lessonAdds.length&&!proposalAdds.length&&!markAdds.length};
  });
+ if(typeof onPhase==='function')onPhase('completed');
  await log('info',result.alreadyPresent?'copia completa ya estaba recuperada: '+result.project.name:
   'copia completa recuperada: '+result.project.name+' · versiones añadidas '+result.addedVersions);
  return{...result,archiveHash,stats:verified.stats};
@@ -515,13 +612,21 @@ export async function restoreProjectBackup(input,parsedEntries=null,{allowUpdate
 /** Carga una copia ZIP y deriva al procedimiento correcto tras identificar su manifiesto. */
 export async function loadAnyBackup(pid,input,options={}){
  if(typeof pid!=='string'||!pid)throw Error('Abre un proyecto antes de cargar una copia.');
- const bytes=input instanceof Uint8Array?input:new Uint8Array(input),entries=unzip(bytes);
+ const bytes=input instanceof Uint8Array?input:new Uint8Array(input);
+ await backupCheckpoint(options.signal,options.onPhase,'reading-archive');
+ if(typeof options.setCancellable==='function')options.setCancellable(false);
+ const entries=unzip(bytes);
+ if(typeof options.setCancellable==='function')options.setCancellable(true);
+ await backupCheckpoint(options.signal,options.onPhase,'identifying-format');
  const hasVersion=own(entries,'MANIFEST.json'),hasProject=own(entries,'PROJECT.json');
  if(hasVersion===hasProject)throw Error(hasVersion?
   'La copia contiene dos manifiestos y no se puede identificar con seguridad.':
   'Formato de copia desconocido: no se encontró MANIFEST.json ni PROJECT.json.');
  if(hasProject)return{type:'project',...(await restoreProjectBackup(bytes,entries,options))};
+ if(typeof options.setCancellable==='function')options.setCancellable(false);
  const {man,files}=await verifyZip(bytes,entries);
+ if(typeof options.setCancellable==='function')options.setCancellable(true);
+ await backupCheckpoint(options.signal,options.onPhase,'validating-version');
  if(man.pid!==undefined&&man.pid!==pid)
   throw Error('Esta copia de versión pertenece a otro proyecto. Abre el proyecto correcto o carga una copia completa; no se mezclaron archivos.');
  const history=await snaps(pid);
@@ -534,7 +639,11 @@ export async function loadAnyBackup(pid,input,options={}){
   if(man.pid===undefined||man.pid===pid)await confirmBackup(pid,bytes,entries);
   return{type:'version',snapshot:existing,manifest:man,alreadyPresent:true};
  }
- const head=history[history.length-1],snapshot=await importZip(pid,bytes,head?.id||pid+':0',entries);
+ const head=history[history.length-1];
+ await backupCheckpoint(options.signal,options.onPhase,'ready-to-import-version');
+ if(typeof options.setCancellable==='function')options.setCancellable(false);
+ if(typeof options.onPhase==='function')options.onPhase('atomic-write');
+ const snapshot=await importZip(pid,bytes,head?.id||pid+':0',entries);
  if(man.pid===undefined||man.pid===pid)await confirmBackup(pid,bytes,entries);
  return{type:'version',snapshot,manifest:man,alreadyPresent:false};
 }

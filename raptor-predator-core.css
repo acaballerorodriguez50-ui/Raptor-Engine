@@ -31,3 +31,53 @@ body.welcome-active{overflow:hidden}
 header h1::before{background-image:url("raptor-predator-core.svg")}
 @media(max-width:380px){.welcome-stage{grid-template-columns:68px minmax(0,1fr);gap:12px;padding:18px 13px}.welcome-copy h2{font-size:15px}.welcome-copy>p:not(.welcome-kicker){font-size:12px}.welcome-signature{font-size:9px;gap:6px 10px}.command-hero{padding:17px 14px}.command-copy>p:last-child{font-size:13px}.command-hero>img{width:62px}}
 @media(prefers-reduced-motion:reduce){.predator-welcome,.welcome-emblem,.welcome-copy,.welcome-progress span{animation:none;transition:none}.welcome-emblem,.welcome-copy{opacity:1;transform:none}}
+
+
+/* Rediseño de navegación y pantallas — Raptor Engine */
+.app-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand-block{display:flex;flex:1;min-width:0;flex-direction:column;gap:1px}
+.brand-block h1{margin:0}
+.brand-block #net{font-size:11px}
+.menu-toggle{flex:0 0 46px;width:46px;min-height:46px;margin:0;padding:5px;border:1px solid var(--raptor-line);background:var(--raptor-panel);font-size:23px;line-height:1}
+.global-menu{display:grid;grid-template-columns:1fr;gap:6px;margin:-7px 0 14px;padding:8px;border:1px solid var(--raptor-line);border-radius:12px;background:#171e23;box-shadow:0 12px 28px #0007}
+.global-menu button{width:100%;min-height:48px;margin:0;text-align:left;background:transparent;border-color:transparent}
+.global-menu button:active,.global-menu button:focus-visible{background:#2a2023;border-color:#704047}
+.projects-heading{text-align:center;margin:14px 0 18px}
+.projects-heading h2{margin:0;font-size:19px;letter-spacing:.12em}
+.projects-heading .hint{margin:7px 0 0}
+.project-section-label{margin:0 0 9px 3px;color:var(--raptor-muted);font-size:11px;font-weight:800;letter-spacing:.12em}
+#cards{display:flex;gap:12px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:thin;scrollbar-color:#53646a transparent;padding:2px 2px 10px;margin:0 -2px}
+#cards .project-card{flex:0 0 min(86%,540px);min-width:0;min-height:230px;margin:0;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;scroll-snap-align:center;overflow-wrap:anywhere}
+#cards .project-card h2{margin:0 0 9px;font-size:19px}
+#cards .project-card.latest-project{border-left:3px solid var(--raptor-red);background:linear-gradient(145deg,#222a2f,#171e23)}
+#cards .project-card .big{margin-top:auto}
+#cards .project-card .danger{align-self:flex-end}
+.project-dots{display:flex;justify-content:center;align-items:center;gap:9px;min-height:24px;margin:2px 0 14px}
+.project-dots[hidden]{display:none}
+.project-dot{width:9px;min-width:9px;height:9px;min-height:9px;margin:0;padding:0;border:0;border-radius:50%;background:#65747a;opacity:.65}
+.project-dot.active{width:22px;min-width:22px;border-radius:9px;background:var(--raptor-cyan);opacity:1}
+#home> #newBtn{margin-top:6px}
+.settings-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0 12px}
+.settings-heading h2{margin:0}
+.settings-heading button{flex:0 0 auto}
+.settings-group{margin:12px 0;padding:14px}
+.settings-group h3{display:flex;align-items:center;gap:9px;margin:0 0 8px}.settings-group h3 svg{display:block;flex:0 0 20px;width:20px;height:20px;fill:none;stroke:var(--raptor-cyan);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.brand-block .section-label{color:var(--raptor-cyan);font-size:13px;font-weight:650;letter-spacing:.02em}
+.settings-group .info{margin:8px 0}
+#settingsScreen .hint{margin:6px 0}
+#bottomNav{grid-template-columns:repeat(2,minmax(0,1fr))}
+#bottomNav button{gap:3px}
+#bottomNav button svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.workspace-nav{display:flex;gap:7px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:#53646a transparent;margin:16px 0 4px;padding:6px}
+.workspace-nav button{flex:0 0 auto;min-width:82px;padding:7px 12px;font-size:13px}
+#work{padding-bottom:calc(154px + env(safe-area-inset-bottom))}#work>#workspaceNav{position:fixed;left:50%;bottom:calc(66px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:90;width:min(calc(100% - 28px),692px);margin:0;padding:6px;border:1px solid var(--raptor-line);border-radius:12px;background:#101519f2;box-shadow:0 -5px 18px #0007;backdrop-filter:blur(10px)}
+@media(max-width:380px){
+ #cards .project-card{flex-basis:90%;min-height:220px}
+ .projects-heading{margin-top:10px}
+ .project-section-label{font-size:10px}
+ .workspace-nav button{min-width:76px}
+}
+@media(prefers-reduced-motion:reduce){#cards{scroll-behavior:auto}.global-menu,.project-card{animation:none;transition:none}}
+
+.menu-toggle svg{display:block;width:22px;height:22px;margin:auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+.health-status{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0 18px;padding:14px;border:1px solid var(--raptor-line);border-radius:12px;background:#151d21}.health-status h2{margin:0 0 5px;font-size:15px}.health-status p{margin:4px 0}.health-status button{flex:0 0 auto}.health-status.health-alert{border-color:var(--raptor-red);background:#241719}.health-status.health-alert h2,.health-status.health-alert #healthSummary{color:#ff7777}@media(max-width:380px){.health-status{align-items:flex-start;flex-direction:column}.health-status button{width:100%}}

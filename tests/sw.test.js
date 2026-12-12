@@ -108,11 +108,16 @@ test('INFO anuncia la caché actual, incluye security.js y SKIP_WAITING solicita
   h.listeners.get('message')({data:{type:'INFO'},ports:[{postMessage(value){info=value}}]});
   assert.equal(info.cache,currentCache);
   assert.equal(info.ver,'0.3.3');
+  assert.equal(info.build,swSource.match(/const BUILD='([^']+)'/)[1]);
+  assert.match(info.build,/^r\d+:[0-9a-f]{64}$/);
   assert.ok(info.files.includes('index.html'));
   assert.ok(info.files.includes('selftest.js'));
   assert.ok(info.files.includes('security.js'));
+   assert.ok(info.files.includes('raptor-core.js'));
   assert.ok(info.files.includes('welcome.js'));
   assert.ok(info.files.includes('workspace-ui.js'));
+  assert.ok(info.files.includes('assistant-editor.js'));
+  assert.ok(info.files.includes('repair-workflow.js'));
   assert.ok(info.files.includes('raptor-predator-core.svg'));
   assert.ok(info.files.includes('raptor-maskable.svg'));
   assert.ok(info.files.includes('raptor-predator-core.css'));
@@ -136,7 +141,7 @@ test('la interfaz no crea recursos de red o imagen dinámicos',()=>{
 
 // Estas pruebas ejecutan las funciones y el bloque de registro reales extraídos de app.js.
 // Los objetos de navegador son dobles controlados; no sustituyen una prueba en Chrome.
-function reloadHarness({busy=false,controls=[],submit=null,buttons=[],confirmResult=false,mutated=false,mutatedDraft=false}={}) {
+function reloadHarness({busy=false,controls=[],submit=null,buttons=[],confirmResult=false,mutated=false,mutatedDraft=false,editorDirty=false}={}) {
   const start=appSource.indexOf('function hasUnsavedDraft(){');
   const end=appSource.indexOf('\n\nconst fmt=',start);
   assert.ok(start>=0&&end>start,'no se encontró la lógica real de protección de recarga');
@@ -156,7 +161,7 @@ function reloadHarness({busy=false,controls=[],submit=null,buttons=[],confirmRes
     }
   };
   const context={
-    document,busy,pendingPatch:null,
+    document,busy,pendingPatch:null,assistantEditor:{hasUnsaved(){return editorDirty}},
     confirm(){events.confirms++;return confirmResult},
     location:{reload(){events.reloads++}},
     out(message){events.messages.push(message)}
@@ -183,7 +188,9 @@ function registrationHarness({waiting=null,installing=null,controller=true}={}) 
     V:{log(){}}
   };
   const start=appSource.indexOf("if('serviceWorker'in navigator){");
-  const end=appSource.indexOf('\nV.recover()',start);
+  // La recuperación pasó de recover() a recoverDetailed(); usar el comentario
+  // de separación estable evita acoplar esta prueba al nombre de la API.
+  const end=appSource.indexOf('\n// V.recover().then',start);
   assert.ok(start>=0&&end>start,'no se encontró el bloque real de registro del Service Worker');
   runInNewContext(appSource.slice(start,end),context);
   return {
@@ -212,6 +219,15 @@ test('la función real protege borradores y respeta la decisión de confirmació
   assert.equal(cancel.confirms,1);
   assert.equal(cancel.reloads,0);
   const accept=reloadHarness({controls,confirmResult:true});
+  assert.equal(accept.confirms,1);
+  assert.equal(accept.reloads,1);
+});
+
+test('la función real protege también los cambios sin guardar del editor integrado',()=>{
+  const cancel=reloadHarness({editorDirty:true,confirmResult:false});
+  assert.equal(cancel.confirms,1);
+  assert.equal(cancel.reloads,0);
+  const accept=reloadHarness({editorDirty:true,confirmResult:true});
   assert.equal(accept.confirms,1);
   assert.equal(accept.reloads,1);
 });
@@ -256,11 +272,13 @@ test('el autodiagnóstico aplaza la revisión de cachés mientras hay instalaci�
   assert.equal(shouldCheckLegacyCaches(null),true);
 });
 
-test('la protección del aprendizaje conserva el contrato con learning-ui.js',()=>{
+test('la protección del aprendizaje conserva el contrato con el análisis unificado',()=>{
   assert.ok(learningSource.includes("el('form','learning-form')"));
-  assert.ok(learningSource.includes("suggestBtn.textContent='Analizando…'"));
+  assert.ok(!learningSource.includes('suggestBtn'));
+  assert.ok(learningSource.includes('return {generateProposals}'));
   assert.ok(appSource.includes('#learningPanel .learning-form button[type="submit"]'));
-  assert.ok(appSource.includes("button.textContent.trim()==='Analizando…'"));
+  assert.ok(appSource.includes('generateProposals({report:r,files,latest,signal,isCurrent:'));
+  assert.ok(!appSource.includes("button.textContent.trim()==='Analizando…'"));
 });
 
 
@@ -399,6 +417,12 @@ test('los cambios de github-import.js activan el workflow de GitHub Pages', () =
   assert.ok(deploySource.includes("      - 'github-import.js'"));
 });
 
+test('los cambios del editor integrado activan el workflow de GitHub Pages', () => {
+  assert.ok(deploySource.includes("      - 'assistant-editor.js'"));
+  const copyLine = deploySource.split('\n').find(line => /^\s*cp\s/.test(line));
+  assert.ok(copyLine && copyLine.trim().split(/\s+/).includes('assistant-editor.js'));
+});
+
 test('la copia de GitHub Pages incluye github-import.js', () => {
   const copyLine = deploySource.split('\n').find(line => /^\s*cp\s/.test(line));
   assert.ok(copyLine && copyLine.trim().split(/\s+/).includes('github-import.js'));
@@ -417,3 +441,4 @@ test('la interfaz permite eliminar proyectos con confirmación y copiar el infor
   assert.ok(indexSource.includes('id="cp">Copiar informe'));
   assert.ok(appSource.includes("navigator.clipboard.writeText(report)"));
 });
+

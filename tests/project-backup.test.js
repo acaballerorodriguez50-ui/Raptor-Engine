@@ -40,6 +40,31 @@ afterEach(async () => {
 });
 
 
+test('cancelar la preparación de una copia completa no modifica el proyecto ni registra una copia',async()=>{
+ const controller=new AbortController();
+ await assert.rejects(makeProjectBackup(project.id,{signal:controller.signal,onPhase:phase=>{if(phase==='validating')controller.abort()}}),/cancelada/i);
+ assert.equal((await db.get('projects',project.id)).seq,2);
+ assert.equal((await projectBackupStatus(project.id)).latest,null);
+ assert.equal((await snaps(project.id)).length,2);
+});
+
+test('la recuperación completa permite cancelar antes de la transacción de escritura',async()=>{
+ const {blob}=await makeProjectBackup(project.id),bytes=new Uint8Array(await blob.arrayBuffer());
+ const controller=new AbortController();
+ await assert.rejects(restoreProjectBackup(bytes,null,{signal:controller.signal,onPhase:phase=>{if(phase==='ready-to-restore')controller.abort()}}),/cancelada/i);
+ assert.equal((await db.get('projects',project.id)).seq,2);
+ assert.equal((await snaps(project.id)).length,2);
+});
+
+test('la recuperación desactiva la cancelación antes de iniciar la escritura atómica',async()=>{
+ const {blob}=await makeProjectBackup(project.id),bytes=new Uint8Array(await blob.arrayBuffer());
+ let cancellable=true,atomicStarted=false;
+ const result=await restoreProjectBackup(bytes,null,{allowUpdate:true,setCancellable:value=>{cancellable=value},onPhase:phase=>{if(phase==='atomic-write'){atomicStarted=true;assert.equal(cancellable,false)}}});
+ assert.equal(atomicStarted,true);
+ assert.equal(cancellable,false);
+ assert.equal(result.alreadyPresent,true);
+});
+
 test('el comprobador unificado reconoce copias de versión y copias completas', async () => {
   const versionZip = await makeBackup(second.id);
   const versionBytes = new Uint8Array(await versionZip.blob.arrayBuffer());

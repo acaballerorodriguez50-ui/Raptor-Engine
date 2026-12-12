@@ -57,6 +57,14 @@ test('identifica bytes binarios y textos demasiado grandes sin analizarlos', asy
   assert.equal(report.textCount, 0);
 });
 
+test('el análisis local se puede cancelar durante el recorrido de archivos', async () => {
+  const controller = new AbortController();
+  const files = fixture(Object.fromEntries(Array.from({length:64}, (_,i) => [`file-${i}.js`, 'const value = '+i+';'])));
+  const pending = analyzeSnapshot({n:7}, files, {signal:controller.signal});
+  setTimeout(() => controller.abort(), 0);
+  await assert.rejects(pending, /Análisis cancelado/);
+});
+
 test('detecta llaves CSS desbalanceadas', async () => {
   const report = await analyzeSnapshot({n:3}, fixture({'site.css':'body { color: red;'}));
   assert.ok(report.issues.some(x => x.code === 'Llaves CSS'));

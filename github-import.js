@@ -206,6 +206,7 @@ export async function importGitHubProject(options={}){
    beforeTree:()=>{if(localChanges&&!options.allowLocalChanges)throw localChangesError()}});
   if(signal?.aborted)throw new Error('Importación cancelada por el usuario.');
   tracked=await updateGitHubImport(operation,{commitSha:remote.commitSha,treeSha:remote.treeSha});
+  if(signal?.aborted)throw new Error('Importación cancelada por el usuario.');
   if(remote.unchanged){
    // No confirmar un no-op si el historial local no representa la cabeza declarada.
    const history=await snaps(operation.projectId);
@@ -222,6 +223,9 @@ export async function importGitHubProject(options={}){
    const integrity=await inspectSnapshot(latest,operation.projectId);
    if(!integrity.ok)throw new Error('La última versión guardada no supera la comprobación de integridad. No se confirmó la operación ni se modificó el proyecto.');
    await read(latest.id);
+   if(signal?.aborted)throw new Error('Importación cancelada por el usuario.');
+   options.onPhase?.('finalizing');
+   if(signal?.aborted)throw new Error('Importación cancelada por el usuario.');
    const completed=await finishGitHubImport(tracked,'done',{completedAt:Date.now(),unchanged:true});
    if(!completed||completed.st!=='done')throw new Error('No se pudo confirmar el estado de la importación sin cambios.');
    return{project:existing,snapshot:latest,remote,operation:completed,unchanged:true,localChanges,trackingWarning:null};
