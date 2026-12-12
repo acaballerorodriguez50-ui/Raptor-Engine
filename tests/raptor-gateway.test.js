@@ -46,3 +46,18 @@ test('limita el cuerpo de respuesta del proveedor antes de parsear JSON',async()
 });
 test('falla cerrado si falta secreto del proveedor',async()=>{const h=createGateway({fetcher:async()=>{throw Error('no debe llamar')}});const r=await h(request({task:'general',provider:'openai',messages}),{...env,OPENAI_API_KEY:''},identity('owner@example.com'));assert.equal(r.status,502)});
 test('no transmite sin Access aunque el correo llegue en JSON',async()=>{let n=0;const h=createGateway({fetcher:async()=>{n++;return new Response('{}')}});const r=await h(request({task:'general',provider:'openai',messages,email:'owner@example.com'}),env,{});assert.equal(r.status,401);assert.equal(n,0)});
+
+test('acepta Content-Length numérico correcto en la solicitud',async()=>{
+ const payload={task:'general',provider:'openai',messages};
+ const raw=JSON.stringify(payload);
+ const incoming=new Request('https://gateway.example/api/consult',{method:'POST',headers:{origin:env.ALLOWED_ORIGIN,'content-type':'application/json','content-length':String(new TextEncoder().encode(raw).byteLength)},body:raw});
+ const h=createGateway({fetcher:async()=>new Response(JSON.stringify({choices:[{message:{content:'respuesta válida'}}]}))});
+ const response=await h(incoming,env,identity('owner@example.com'));
+ assert.equal(response.status,200);
+});
+test('rechaza Content-Length declarado excesivo del proveedor antes de parsear',async()=>{
+ const h=createGateway({fetcher:async()=>new Response('{}',{headers:{'content-length':'128001'}})});
+ const response=await h(request({task:'general',provider:'openai',messages}),env,identity('owner@example.com'));
+ assert.equal(response.status,502);
+ assert.match((await response.json()).error,/demasiado extensa/);
+});
