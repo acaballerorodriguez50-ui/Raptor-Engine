@@ -912,3 +912,128 @@ Antes de iniciar cambios de v0.3.1 se deberá definir alcance, criterios de acep
 
 **Estado del registro:** actualizado después de la fusión real. El HEAD de `main` verificado al actualizar este documento es `8e7ce01e40d134930bbffa3efe0f28a19c65c077`.
 
+
+
+## 22. Filosofía de arquitectura evolutiva y sistema conectado — 10 de diciembre de 2026
+
+Esta sección amplía y actualiza los principios rectores anteriores para la etapa actual de Raptor Engine (RE). No elimina las decisiones históricas: las interpreta desde una visión de sistema conectado y evolución acumulativa. Si una planificación antigua propone construir capacidades aisladas, debe aplicarse el criterio de esta sección al decidir cómo avanzar, sin alterar retroactivamente lo que ya fue probado.
+
+### 22.1 Identidad: simplicidad y fiabilidad extraordinaria
+
+El usuario define metafóricamente el carácter deseado de RE mediante la imagen de una herramienta tan sencilla de comprender y mantener como la AK-47, pero extraordinariamente fiable y resistente. La comparación expresa cualidades de diseño, no una especificación técnica ni una invitación a copiar literalmente su construcción:
+
+- simplicidad funcional: pocas piezas conceptuales y responsabilidades claras;
+- fiabilidad antes que cantidad de funciones;
+- resistencia ante interrupciones, errores y condiciones difíciles;
+- mantenimiento comprensible y sostenible;
+- evolución gradual sin sacrificar lo que ya funciona.
+
+RE no debe competir por tener más módulos, más código o más opciones. Debe ganar capacidad útil y confianza con la menor complejidad razonable.
+
+**Principio guía:** «Simple en su diseño, extremadamente fiable en su funcionamiento y capaz de evolucionar sin volverse frágil».
+
+### 22.2 Metáfora del país: capacidades, conexiones y circulación
+
+El usuario describe RE como un país. Sus capacidades y mecanismos son ciudades, órganos e infraestructuras; las conexiones entre ellos son autopistas, ferrocarriles, aeropuertos, redes de comunicación y vías de suministro. Son también, metafóricamente, las venas por las que circulan información, señales, decisiones y resultados.
+
+Equivalencias orientativas:
+
+- **País/territorio:** RE como sistema completo y su núcleo común.
+- **Ciudades y órganos:** capacidades especializadas (ARP-2, diagnóstico, versionado, aprendizaje, pruebas, protección, etc.).
+- **Autopistas y ferrocarriles:** flujos de trabajo y conexiones explícitas entre capacidades.
+- **Aeropuertos y fronteras:** adaptadores de proveedores, formatos, plataformas y entornos.
+- **Redes de comunicación:** contratos de datos, procedencia, estados y resultados compartidos.
+- **Servicios esenciales:** almacenamiento, ejecución, caché, integridad y recuperación.
+- **Protección civil y hospitales:** detección, contención, diagnóstico, reparación y recuperación.
+- **Educación y archivos:** aprendizaje acumulativo, memoria e historial verificable.
+
+La metáfora implica que no basta con construir capacidades competentes: también hay que hacer que colaboren. Una capacidad que detecta un problema puede entregar evidencia al diagnóstico; el diagnóstico puede consultar lecciones pertinentes; la protección puede preparar una operación recuperable; las pruebas pueden comprobar el resultado; y el aprendizaje puede conservar la experiencia verificada.
+
+Las conexiones deben ser deliberadas, pequeñas y mantenibles. **No se debe conectar todo con todo** ni crear una red innecesaria. Cada conexión necesita un propósito, información definida, límites y pruebas adecuadas.
+
+**Principio guía:** «No construir ciudades aisladas: construir un territorio conectado, donde las capacidades se fortalezcan mutuamente».
+
+### 22.3 Evolución acumulativa: construir, fortalecer y conectar
+
+El usuario establece que RE debe mejorar aproximadamente un 1 % cada vez, de forma acumulativa. El 1 % es una metáfora de progreso pequeño y continuo, no una métrica matemática que deba inventarse o usarse para inflar resultados.
+
+Cada ciclo de desarrollo debe considerar tres dimensiones simultáneas:
+
+1. **Construir:** avanzar en la capacidad principal que resuelve la necesidad actual.
+2. **Fortalecer:** aprovechar mecanismos existentes o incorporar una protección pequeña que mejore fiabilidad, seguridad, comprensión o eficiencia.
+3. **Conectar:** mejorar una relación útil entre capacidades para que compartan información o resultados sin duplicar responsabilidades.
+
+El avance no se mide por líneas de código, cantidad de módulos ni volumen de documentación. Se mide por problemas reales resueltos, riesgos reducidos, capacidades que colaboran mejor y mejoras verificadas.
+
+Una capa pequeña puede ser transversal y beneficiar a varias capacidades. No debe convertirse automáticamente en un subsistema, una rama de desarrollo paralela ni un proyecto aparte.
+
+### 22.4 Revisión transversal obligatoria y proporcional
+
+Al planificar una tarea o revisar una entrega, el coordinador técnico debe hacerse estas preguntas, sin convertirlas en burocracia:
+
+- ¿Qué problema concreto resuelve el cambio principal?
+- ¿Qué capacidades existentes intervienen antes, durante y después?
+- ¿Qué información necesitan intercambiar y qué resultado debe regresar?
+- ¿Hay una conexión o mecanismo existente que podamos reutilizar?
+- ¿Qué pequeña capa reduciría un riesgo o mejoraría varias capacidades?
+- ¿La mejora añade código, acoplamiento o mantenimiento innecesarios?
+- ¿Cómo se comprueba que el conjunto sigue funcionando?
+
+La revisión debe ser proporcional al riesgo:
+- **Bajo:** documentación, textos y cambios visuales sin impacto funcional; revisión breve.
+- **Medio:** interfaz, navegación y flujos; pruebas funcionales y regresiones relacionadas.
+- **Alto:** almacenamiento, integridad, seguridad, importación, versionado, caché, arranque y recuperación; revisión de impactos dependientes, pruebas automatizadas y pruebas físicas cuando correspondan.
+
+No repetir pruebas sin motivo ni exigir comprobaciones pesadas en el Galaxy A05. Las pruebas CI no sustituyen las pruebas físicas Android; las pruebas físicas tampoco sustituyen las pruebas automatizadas.
+
+### 22.5 Reglas para incorporar pequeñas capas
+
+Una capa nueva solo debe incorporarse cuando:
+- resuelva un problema real o cierre una debilidad demostrada;
+- reutilice código, contratos, pruebas o mecanismos existentes siempre que sea posible;
+- tenga una responsabilidad clara y no duplique otra;
+- preserve compatibilidad con el resto de RE;
+- sea pequeña, reversible y verificable;
+- documente límites y evidencia sin declarar más de lo probado.
+
+Antes de crear una abstracción, módulo, servicio, proceso permanente o automatización, comparar la alternativa más sencilla. Si una condición puede resolverse con una comprobación dentro de una función existente o una prueba de regresión, no crear un subsistema.
+
+Una mejora local debe revisarse también por sus efectos sobre las capacidades conectadas. Una prueba aislada superada no demuestra que la integración completa sea correcta.
+
+### 22.6 Etapas vigentes
+
+Se reafirma la dirección ya aprobada por el usuario:
+
+- **v0.3 — consolidar:** consolidar lo que ya existe; mejorar fiabilidad, coherencia, compatibilidad, pruebas, conexiones y recuperación. Se permiten pequeñas capas útiles integradas en el trabajo normal, pero no ampliar la arquitectura por entusiasmo.
+- **v0.4 — mejorar:** mejorar las capacidades ya consolidadas, apoyándose en evidencia y experiencia de v0.3.
+
+ARP-2 continúa como línea de trabajo para desarrollar la capacidad autodidacta y de ingeniería de RE. Sus mejoras de protección, comprensión, procedencia y aprendizaje deben integrarse incrementalmente en el flujo normal de ARP-2 cuando aporten valor. No abrir una rama o subsistema independiente solo para la metáfora del «anticuerpo».
+
+### 22.7 Aplicación a la línea ARP-2 y siguientes pasos
+
+La evolución de ARP-2 debe contemplar el recorrido completo de la información y sus conexiones, no solo la descarga:
+
+- **Identidad y origen:** saber qué repositorio, referencia y commit se está observando.
+- **Importación:** protegerse ante interrupciones, límites, rutas inválidas y contenido no confiable.
+- **Verificación:** comprobar integridad y estructura con evidencia explícita.
+- **Almacenamiento/versionado:** conservar atomicidad, procedencia e historial recuperable.
+- **Actualización:** detectar y comunicar cambios locales antes de avanzar la copia remota; no sobrescribirlos silenciosamente.
+- **Disponibilidad:** mantener coherencia entre recursos, caché offline y distribución.
+- **Análisis/aprendizaje:** convertir hallazgos en observaciones contextualizadas; solo promover lecciones con evidencia y límites.
+
+El siguiente paso no es implementar todas estas capacidades de una vez. Es completar la revisión y validación de la integración ARP-2 ya preparada, comprobar en Android los flujos críticos que todavía no tienen evidencia física y, a partir de los resultados, escoger la siguiente mejora pequeña de mayor utilidad. En particular, debe verificarse el comportamiento de actualización cuando existen cambios locales, la cancelación antes del guardado atómico, la persistencia/offline y la recuperación; no dar por cerrados estos puntos solo porque existan pruebas CI.
+
+### 22.8 Gobernanza y límites
+
+- Mantener `main`, producción y los datos del usuario protegidos.
+- Trabajar en ramas aisladas y revisar el diff completo antes de integrar.
+- No fusionar, desplegar, publicar ni declarar estable sin autorización expresa.
+- No ejecutar código importado por el mero hecho de analizarlo.
+- No convertir una hipótesis o una prueba unitaria en una capacidad general demostrada.
+- Registrar procedencia, contexto, pruebas, resultados, limitaciones y confianza.
+- No incorporar lecciones específicas de un proyecto a la biblioteca compartida sin comprobar su reutilización.
+- No sacrificar simplicidad, estabilidad ni recursos del dispositivo para perseguir automatización o autonomía prematuras.
+
+**Principio rector consolidado:** «Raptor Engine debe ser simple en su diseño, extremadamente fiable y evolutivo. Cada avance debe construir una capacidad útil, fortalecer lo que ya existe y mejorar las conexiones necesarias para que el conjunto funcione como un solo organismo. Crecer poco a poco, acumular mejoras demostradas y no añadir complejidad sin una razón real».
+
+**Estado:** filosofía y criterios arquitectónicos expresados y aprobados por el usuario el 10 de diciembre de 2026. Esta sección registra dirección de diseño y criterios de trabajo; no declara implementadas las conexiones, automatizaciones o capacidades futuras. La actualización es documental y no modifica código, producción ni estado de publicación.
