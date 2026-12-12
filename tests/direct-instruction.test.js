@@ -8,7 +8,8 @@ const ui = await readFile(new URL('../coding-assistant-ui.js', import.meta.url),
 test('el asistente acepta instrucciones directas solo mediante el callback de preparación', () => {
   assert.match(ui, /onPrepareInstruction/);
   assert.match(ui, /selectedPaths:\[\.\.\.selected\]/);
-  assert.match(ui, /if\(instruction\)\s*\{/);\n  assert.match(ui, /if\(!analysisInput\).*consulta primero los hallazgos/);
+  assert.match(ui, /if\(instruction\)\s*\{/);
+  assert.match(ui, /if\(!analysisInput\).*consulta primero los hallazgos/);
   assert.match(app, /onPrepareInstruction:async/);
 });
 
