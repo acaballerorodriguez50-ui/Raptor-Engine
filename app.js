@@ -14,7 +14,7 @@ const D=(t,c='',x='')=>Object.assign(document.createElement(t),{className:c,text
 const assistantEditor=initAssistantEditor();
 const raptorAI=createRaptorCore({localReasoner:reasonAboutIssue});
 const projectAnalysis=createProjectAnalysis({getProjectId:()=>pid,getHead:async id=>(await V.snaps(id)).reduce((a,b)=>!a||b.n>a.n?b:a,null),readFiles:id=>V.read(id),analyze:analyzeSnapshot,core:raptorAI,onStateChange:state=>{const button=$('analysisCancel');if(button){button.hidden=!state.active;button.disabled=!state.active}}});
-document.addEventListener('raptor-editor-saved',event=>{if(event.detail?.projectId===pid){projectAnalysis.clear({projectId:pid});void renderWork()}});
+document.addEventListener('raptor-editor-saved',event=>{if(event.detail?.projectId===pid){projectAnalysis.clear({projectId:pid});void renderWork().catch(error=>{out('La versión se guardó, pero no se pudo actualizar la vista: '+(error.message||'error desconocido'));V.log('warn','falló la actualización del espacio de trabajo tras guardar: '+(error.message||'error'))})}});
 
 function hasUnsavedDraft(){
  if(pendingPatch||assistantEditor.hasUnsaved())return true;
