@@ -8,7 +8,7 @@ function corsHeaders(origin,env){const allowed=typeof env.ALLOWED_ORIGIN==='stri
 async function readBoundedBody(request,limit){
  const declared=request.headers.get('content-length');
  if(declared!==null){
-  if(!/^(?:0|[1-9]\\d*)$/.test(declared))throw Error('Longitud declarada no válida');
+  if(!/^(?:0|[1-9]\d*)$/.test(declared))throw Error('Longitud declarada no válida');
   const size=Number(declared);
   if(!Number.isSafeInteger(size))throw Error('Longitud declarada no válida');
   if(size>limit)throw Object.assign(Error('Cuerpo demasiado extenso'),{code:'BODY_TOO_LARGE'});
@@ -40,7 +40,7 @@ async function readBoundedBody(request,limit){
 function validateMessages(messages){if(!Array.isArray(messages)||messages.length<1||messages.length>12)throw Error('Formato de mensajes no válido');let total=0;return messages.map(message=>{if(!message||!ROLES.has(message.role)||typeof message.content!=='string'||!message.content.trim()||message.content.length>MAX_MESSAGE)throw Error('Mensaje no válido o demasiado extenso');const content=redactSecrets(message.content).value;total+=content.length;if(total>MAX_TOTAL)throw Error('Consulta demasiado extensa');return{role:message.role,content}})}
 async function readBoundedResponse(response,limit){
  const declared=response.headers.get('content-length');
- if(declared!==null&&/^\\d+$/.test(declared)&&Number(declared)>limit)throw Error('Respuesta del proveedor demasiado extensa');
+ if(declared!==null&&/^\d+$/.test(declared)&&Number(declared)>limit)throw Error('Respuesta del proveedor demasiado extensa');
  if(!response.body)return '';
  const reader=response.body.getReader(),chunks=[];
  let total=0;
