@@ -165,5 +165,5 @@ export function initCodingAssistantPanel({projectId,core,analysis,onOpenFile,onP
  const onSaved=event=>{if(event.detail?.projectId===projectId){context.hidden=true;output.hidden=true;selectedIssue=null;report=null;analysisInput=null;load().then(()=>updateStatus('Se guardó una versión nueva. El asistente se actualizó con los archivos guardados.')).catch(error=>updateStatus(error.message||'No se pudo actualizar.','warn'))}};
  document.addEventListener('raptor-editor-saved',onSaved);
  load().catch(error=>updateStatus(error.message||'No se pudo cargar el proyecto.','warn'));
- return{destroy(){alive=false;document.removeEventListener('raptor-editor-saved',onSaved)}};
+ return{destroy(){alive=false;document.removeEventListener('raptor-editor-saved',onSaved);status.remove()}};
 }
