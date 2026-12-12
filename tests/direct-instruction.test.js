@@ -41,3 +41,13 @@ test('la interfaz no guarda automáticamente y permite preparar sin hallazgos', 
   assert.match(ui, /Revisa el diff completo/);
   assert.match(ui, /if\(instruction\)/);
 });
+
+test('una propuesta preparada abre el panel Cambios para que el diff sea visible', () => {
+  assert.match(app, /\$\('patchReview'\)\.hidden=false;window\.RaptorWorkspace\?\.activate\('changes',\{scroll:true\}\)/);
+});
+
+test('el resumen se vuelve a consultar después de abrir el editor y guardar una versión', () => {
+  assert.match(app, /ss=\(await V\.summaries\(\)\)\.find\(x=>x\.id===id\)/);
+  assert.match(app, /raptor-editor-saved[\s\S]{0,180}refreshWorkSummary\(event\.detail\.projectId\)/);
+  assert.match(app, /async function refreshWorkSummary\(id=pid\)/);
+});
