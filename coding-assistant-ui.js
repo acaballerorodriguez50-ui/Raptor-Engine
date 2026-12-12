@@ -7,7 +7,7 @@ const $=id=>document.getElementById(id);
 const make=(tag,cls='',value='')=>Object.assign(document.createElement(tag),{className:cls,textContent:value});
 const MAX_FILES=4,MAX_CHARS=12000;
 
-export function initCodingAssistantPanel({projectId,core,analysis,onOpenFile,getLearningPanel=()=>null}={}){
+export function initCodingAssistantPanel({projectId,core,analysis,onOpenFile,onPrepareInstruction,getLearningPanel=()=>null}={}){
  const root=$('codingAssistantPanel');
  if(!root)return{destroy(){}};
  let alive=true,workspace=null,selected=new Set(),report=null,selectedIssue=null,analysisInput=null;
@@ -22,7 +22,7 @@ export function initCodingAssistantPanel({projectId,core,analysis,onOpenFile,get
   $('codingAssistantSelection').textContent=count+' de '+MAX_FILES+' archivos seleccionados';
   $('codingAssistantPrepare').disabled=!count||count>MAX_FILES;
   explainButton.disabled=!selectedIssue;
-  proposeButton.disabled=!analysisInput;
+  proposeButton.disabled=!analysisInput&&!$('codingAssistantQuestion').value.trim();
   openButton.disabled=!selectedIssue?.path;
  };
  const renderFiles=()=>{
@@ -85,8 +85,18 @@ export function initCodingAssistantPanel({projectId,core,analysis,onOpenFile,get
   }catch(error){if(alive)updateStatus(error.message||'No se pudieron consultar los hallazgos.','warn')}
   finally{if(alive){analyzeButton.disabled=false;refreshActions()}}
  };
+ $('codingAssistantQuestion').addEventListener('input',refreshActions);
  proposeButton.onclick=async()=>{
-  if(!analysisInput)return;
+  const instruction=$('codingAssistantQuestion').value.trim();
+  if(!analysisInput){
+   if(!instruction){updateStatus('Escribe una instrucción concreta antes de preparar un cambio.','warn');return}
+   if(typeof onPrepareInstruction!=='function'){updateStatus('La preparación directa no está disponible. No se modificó ningún archivo.','warn');return}
+   proposeButton.disabled=true;updateStatus('Comprobando la instrucción y preparando una propuesta exacta…');
+   try{await onPrepareInstruction({instruction,selectedPaths:[...selected]});if(alive)updateStatus('Propuesta preparada. Revisa el diff completo; todavía no se ha guardado ningún cambio.')}
+   catch(error){if(alive)updateStatus(error.message||'No se pudo preparar la propuesta.','warn')}
+   finally{if(alive)refreshActions()}
+   return;
+  }
   const panel=getLearningPanel?.();
   if(typeof panel?.generateProposals!=='function'){updateStatus('El módulo de propuestas de Raptor todavía no está listo. No se modificó ningún archivo.','warn');return}
   proposeButton.disabled=true;updateStatus('Raptor está preparando propuestas locales. No aplicará cambios automáticamente…');
