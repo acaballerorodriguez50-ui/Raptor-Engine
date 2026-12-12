@@ -170,7 +170,22 @@ history.replaceState(null,'');
 async function renderWork(){const my=++seq,id=pid;learningPanelController=null;codingAssistantController?.destroy();codingAssistantController=null;$('fileBrowser').hidden=true;$('fileList').replaceChildren();$('fileContent').textContent='Selecciona un archivo para consultarlo.';$('analysis').hidden=true;$('analysisOut').textContent='';const ss=(await V.summaries()).find(x=>x.id===id);if(my!==seq||pid!==id)return;
  if(!ss){out('Ese proyecto ya no está disponible.');pid=null;++seq;show('home');await renderHome();await status();return}
  await assistantEditor.open(id);if(my!==seq||pid!==id)return;
- codingAssistantController=initCodingAssistantPanel({projectId:id,core:raptorAI,analysis:projectAnalysis,getLearningPanel:()=>learningPanelController,onOpenFile:path=>{window.RaptorWorkspace?.activate('files',{scroll:true});$('assistantEditor').open=true;assistantEditor.selectFile(path).catch(error=>out(error.message||'No se pudo abrir el archivo.'))}});
+ codingAssistantController=initCodingAssistantPanel({projectId:id,core:raptorAI,analysis:projectAnalysis,getLearningPanel:()=>learningPanelController,onPrepareInstruction:async({instruction,selectedPaths})=>{
+ const text=String(instruction||'').trim();
+ const patterns=[/^cambia el texto "([\\s\\S]{1,500}?)" por "([\\s\\S]{0,500}?)" en ([^\\r\\n]{1,240})\\.?$/i,/^reemplaza "([\\s\\S]{1,500}?)" por "([\\s\\S]{0,500}?)" en ([^\\r\\n]{1,240})\\.?$/i];
+ const match=patterns.map(pattern=>text.match(pattern)).find(Boolean);
+ if(!match)throw Error('Solo puedo preparar sustituciones exactas. Escribe: Cambia el texto "original" por "nuevo" en archivo.js. No se modificó ningún archivo.');
+ const find=match[1],replace=match[2],path=match[3].trim().replace(/^`|`$/g,'');
+ if(!find||!path||path.includes('\\\\')||path.startsWith('/')||path.split('/').some(part=>!part||part==='.'||part==='..'))throw Error('El texto o la ruta no son válidos. No se modificó ningún archivo.');
+ if(!selectedPaths.includes(path))throw Error('Selecciona primero el archivo indicado en la instrucción. No se modificó ningún archivo.');
+ const snapshots=await V.snaps(id),base=snapshots.reduce((latest,item)=>!latest||item.n>latest.n?item:latest,null);
+ if(!base)throw Error('El proyecto todavía no tiene una versión guardada.');
+ const files=await V.read(base.id),original=files[path];
+ if(!(original instanceof Uint8Array))throw Error('El archivo no existe o no es editable en la versión guardada.');
+ const expectedHash=await V.sha(original);
+ const prepared=await preparePatch(base,files,{baseVersionId:base.id,changes:[{path,expectedHash,operations:[{find,replace}]}]});
+ showPreparedPatch({id,base,files,prepared});
+},onOpenFile:path=>{window.RaptorWorkspace?.activate('files',{scroll:true});$('assistantEditor').open=true;assistantEditor.selectFile(path).catch(error=>out(error.message||'No se pudo abrir el archivo.'))}});
  if(!await refreshPatchFiles(id,my)||my!==seq||pid!==id)return;clearPatchReview();
  $('wname').textContent=ss.name;if($('sectionLabel'))$('sectionLabel').textContent=ss.name;$('wsum').textContent=ss.versions?`${nver(ss.versions)} · ${narch(ss.files)} en la última`:'Aún no tiene versiones';
  const origin=ss.source?.type==='github'?'Origen: GitHub '+ss.source.owner+'/'+ss.source.repo+' · commit '+ss.source.commitSha.slice(0,12):'';
