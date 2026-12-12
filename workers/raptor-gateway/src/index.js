@@ -1,7 +1,7 @@
 import {redactSecrets} from '../../../security.js';
 const PROVIDER_ROUTES=Object.freeze({code:['deepseek','claude','openai'],analysis:['claude','openai','deepseek'],general:['openai','deepseek','claude']});
 const PROVIDERS=new Set(['openai','claude','deepseek']),ROLES=new Set(['system','user','assistant']);
-const MAX_BODY=32000,MAX_TOTAL=24000,MAX_MESSAGE=12000,MAX_RESPONSE=24000;
+const MAX_BODY=32000,MAX_PROVIDER_BODY=128000,MAX_TOTAL=24000,MAX_MESSAGE=12000,MAX_RESPONSE=24000;
 const json=(body,status,headers={})=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...headers}});
 const safeError=value=>redactSecrets(String(value||'')).value.slice(0,160);
 function corsHeaders(origin,env){const allowed=typeof env.ALLOWED_ORIGIN==='string'?env.ALLOWED_ORIGIN.trim():'';if(!allowed||origin!==allowed)return null;return {'access-control-allow-origin':allowed,'access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'Content-Type','access-control-allow-credentials':'true','access-control-max-age':'600','vary':'Origin'}}
@@ -38,6 +38,33 @@ async function readBoundedBody(request,limit){
  catch{throw Error('El cuerpo no contiene texto UTF-8 válido')}
 }
 function validateMessages(messages){if(!Array.isArray(messages)||messages.length<1||messages.length>12)throw Error('Formato de mensajes no válido');let total=0;return messages.map(message=>{if(!message||!ROLES.has(message.role)||typeof message.content!=='string'||!message.content.trim()||message.content.length>MAX_MESSAGE)throw Error('Mensaje no válido o demasiado extenso');const content=redactSecrets(message.content).value;total+=content.length;if(total>MAX_TOTAL)throw Error('Consulta demasiado extensa');return{role:message.role,content}})}
+async function readBoundedResponse(response,limit){
+ const declared=response.headers.get('content-length');
+ if(declared!==null&&/^\\d+$/.test(declared)&&Number(declared)>limit)throw Error('Respuesta del proveedor demasiado extensa');
+ if(!response.body)return '';
+ const reader=response.body.getReader(),chunks=[];
+ let total=0;
+ try{
+  while(true){
+   const {done,value}=await reader.read();
+   if(done)break;
+   total+=value.byteLength;
+   if(total>limit){
+    try{await reader.cancel()}catch{}
+    throw Error('Respuesta del proveedor demasiado extensa');
+   }
+   chunks.push(value);
+  }
+ }catch(error){
+  if(error?.message==='Respuesta del proveedor demasiado extensa')throw error;
+  throw Error('No se pudo leer la respuesta del proveedor');
+ }
+ const bytes=new Uint8Array(total);
+ let offset=0;
+ for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength}
+ try{return new TextDecoder('utf-8',{fatal:true}).decode(bytes)}
+ catch{throw Error('Respuesta del proveedor no válida')}
+}
 async function providerRequest(provider,messages,env,fetcher,clientSignal){
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),35000);
  const abortFromClient=()=>controller.abort();
@@ -59,7 +86,7 @@ async function providerRequest(provider,messages,env,fetcher,clientSignal){
   }
   const response=await fetcher(url,{method:'POST',headers,body:JSON.stringify(body),signal:controller.signal});
   if(!response.ok)throw Error('Proveedor rechazó la consulta (HTTP '+response.status+')');
-  const data=await response.json(),content=provider==='claude'?data?.content?.filter(x=>x.type==='text').map(x=>x.text).join('\n'):data?.choices?.[0]?.message?.content;
+  const data=JSON.parse(await readBoundedResponse(response,MAX_PROVIDER_BODY)),content=provider==='claude'?data?.content?.filter(x=>x.type==='text').map(x=>x.text).join('\n'):data?.choices?.[0]?.message?.content;
   if(typeof content!=='string'||!content.trim()||content.length>MAX_RESPONSE)throw Error('Respuesta del proveedor no válida');
   return redactSecrets(content).value;
  }finally{clearTimeout(timeout);clientSignal?.removeEventListener('abort',abortFromClient)}
