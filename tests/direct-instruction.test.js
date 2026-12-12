@@ -48,6 +48,7 @@ test('guardar desde el editor vuelve a dibujar el espacio de trabajo completo', 
 test('el estado del asistente aparece junto a las acciones de propuesta', () => {
   assert.match(ui, /proposeButton\.parentElement\.after\(status\)/);
   assert.match(ui, /coding-assistant-status/);
+  assert.match(ui, /status\.remove\(\)/);
   assert.match(css, /\.coding-assistant-status/);
 });
 
