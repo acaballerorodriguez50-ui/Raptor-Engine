@@ -3,9 +3,8 @@
 // No consulta ni elimina cachés pertenecientes a otras aplicaciones del mismo origen.
 // Incrementa rN cuando cambie cualquier recurso de F: un mismo nombre de caché nunca debe identificar contenidos distintos.
 const VER='0.3.3',PFX='oc-dev-',C=PFX+VER+'-r31',OLD=['oc-v1','oc-v2'];
-// SHA-256 del commit fuente y del manifiesto ordenado de recursos de caché.
-// SHA-256 del commit fuente y del manifiesto ordenado de recursos de caché.
-const BUILD='r31:b87dc2388c1ceaa5d4b4735f9434c633cca78d7f2b9bf6e2de041a083669d2c9';
+// Huella SHA-256 de los bytes y rutas de los 29 recursos cacheados.
+const BUILD='r31:efbd029d7275ccd5ef971018c696a380b928d4e3ecade88496f11165efa90f3b';
 const S=new URL(self.registration.scope),F=['./','index.html','manifest.json','app.js','assistant-editor.js','coding-assistant-adapter.js','coding-assistant-ui.js','legacy-assistant-import.js','db.js','vcs.js','zip.js','selftest.js','analyzer.js','project-analysis.js','repair-workflow.js','patch.js','learning.js','learning-ui.js','raptor-core.js','github-import.js','workspace-ui.js','security.js','welcome.js','raptor-predator-core.svg','raptor-maskable.svg','raptor-predator-core-192.png','raptor-predator-core-512.png','raptor-predator-core.css','raptor.css'];
 const inScope=u=>u.origin===S.origin&&u.pathname.startsWith(S.pathname);
 const ours=async n=>{const ks=await(await caches.open(n)).keys();return ks.length>0&&ks.every(r=>inScope(new URL(r.url)))};
