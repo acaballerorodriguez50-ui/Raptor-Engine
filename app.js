@@ -172,11 +172,11 @@ async function renderWork(){const my=++seq,id=pid;learningPanelController=null;c
  await assistantEditor.open(id);if(my!==seq||pid!==id)return;
  codingAssistantController=initCodingAssistantPanel({projectId:id,core:raptorAI,analysis:projectAnalysis,getLearningPanel:()=>learningPanelController,onPrepareInstruction:async({instruction,selectedPaths})=>{
  const text=String(instruction||'').trim();
- const patterns=[/^cambia el texto "([\\s\\S]{1,500}?)" por "([\\s\\S]{0,500}?)" en ([^\\r\\n]{1,240})\\.?$/i,/^reemplaza "([\\s\\S]{1,500}?)" por "([\\s\\S]{0,500}?)" en ([^\\r\\n]{1,240})\\.?$/i];
+ const patterns=[/^cambia el texto "([\\s\\S]{1,500}?)" por "([\\s\\S]{0,500}?)" en ([^\\r\\n]{1,240})\.?$/i,/^reemplaza "([\\s\\S]{1,500}?)" por "([\\s\\S]{0,500}?)" en ([^\\r\\n]{1,240})\.?$/i];
  const match=patterns.map(pattern=>text.match(pattern)).find(Boolean);
  if(!match)throw Error('Solo puedo preparar sustituciones exactas. Escribe: Cambia el texto "original" por "nuevo" en archivo.js. No se modificó ningún archivo.');
  const find=match[1],replace=match[2],path=match[3].trim().replace(/^`|`$/g,'');
- if(!find||!path||path.includes('\\\\')||path.startsWith('/')||path.split('/').some(part=>!part||part==='.'||part==='..'))throw Error('El texto o la ruta no son válidos. No se modificó ningún archivo.');
+ if(!find||!path||path.includes('\\')||path.startsWith('/')||path.split('/').some(part=>!part||part==='.'||part==='..'))throw Error('El texto o la ruta no son válidos. No se modificó ningún archivo.');
  if(!selectedPaths.includes(path))throw Error('Selecciona primero el archivo indicado en la instrucción. No se modificó ningún archivo.');
  const snapshots=await V.snaps(id),base=snapshots.reduce((latest,item)=>!latest||item.n>latest.n?item:latest,null);
  if(!base)throw Error('El proyecto todavía no tiene una versión guardada.');
