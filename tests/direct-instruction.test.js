@@ -23,8 +23,8 @@ test('la instrucción directa exige una sustitución textual exacta y limitada',
 test('la instrucción directa exige ruta seleccionada y rechaza rutas inseguras', () => {
   assert.match(app, /selectedPaths\.includes\(path\)/);
   assert.match(app, /path\.startsWith\('\//);
-  assert.match(app, /part==='\\.\\.'/);
-  assert.match(app, /path\.includes\('\\\\'\)/);
+  assert.ok(app.includes("part==='..'"));
+  assert.ok(app.includes(String.raw`path.includes('\\')`));
 });
 
 test('la propuesta usa la versión guardada, el hash y el flujo de revisión existente', () => {
