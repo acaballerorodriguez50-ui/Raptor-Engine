@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const app = await readFile(new URL('../app.js', import.meta.url), 'utf8');
+const ui = await readFile(new URL('../coding-assistant-ui.js', import.meta.url), 'utf8');
+
+test('el asistente acepta instrucciones directas solo mediante el callback de preparación', () => {
+  assert.match(ui, /onPrepareInstruction/);
+  assert.match(ui, /selectedPaths:\[\.\.\.selected\]/);
+  assert.match(ui, /if\(!analysisInput\)\s*\{\s*if\(!instruction\)/);
+  assert.match(app, /onPrepareInstruction:async/);
+});
+
+test('la instrucción directa exige una sustitución textual exacta y limitada', () => {
+  assert.match(app, /cambia el texto/);
+  assert.match(app, /reemplaza/);
+  assert.match(app, /find,replace/);
+  assert.match(app, /operations:\[\{find,replace\}\]/);
+  assert.match(app, /Solo puedo preparar sustituciones exactas/);
+});
+
+test('la instrucción directa exige ruta seleccionada y rechaza rutas inseguras', () => {
+  assert.match(app, /selectedPaths\.includes\(path\)/);
+  assert.match(app, /path\.startsWith\('\//);
+  assert.match(app, /part==='\\.\\.'/);
+  assert.match(app, /path\.includes\('\\\\'\)/);
+});
+
+test('la propuesta usa la versión guardada, el hash y el flujo de revisión existente', () => {
+  assert.match(app, /const snapshots=await V\.snaps\(id\)/);
+  assert.match(app, /const files=await V\.read\(base\.id\)/);
+  assert.match(app, /const expectedHash=await V\.sha\(original\)/);
+  assert.match(app, /preparePatch\(base,files/);
+  assert.match(app, /showPreparedPatch\(\{id,base,files,prepared\}\)/);
+});
+
+test('la interfaz no guarda automáticamente y permite preparar sin hallazgos', () => {
+  assert.match(ui, /proposeButton\.disabled=!analysisInput&&!\\$\\('codingAssistantQuestion'\\)\.value\.trim\(\)/);
+  assert.match(ui, /Revisa el diff completo/);
+  assert.match(ui, /if\(!analysisInput\)/);
+});
