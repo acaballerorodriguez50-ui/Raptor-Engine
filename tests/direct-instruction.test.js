@@ -8,7 +8,7 @@ const ui = await readFile(new URL('../coding-assistant-ui.js', import.meta.url),
 test('el asistente acepta instrucciones directas solo mediante el callback de preparación', () => {
   assert.match(ui, /onPrepareInstruction/);
   assert.match(ui, /selectedPaths:\[\.\.\.selected\]/);
-  assert.match(ui, /if\(!analysisInput\)\s*\{\s*if\(!instruction\)/);
+  assert.match(ui, /if\(instruction\)\s*\{/);\n  assert.match(ui, /if\(!analysisInput\).*consulta primero los hallazgos/);
   assert.match(app, /onPrepareInstruction:async/);
 });
 
@@ -38,5 +38,5 @@ test('la propuesta usa la versión guardada, el hash y el flujo de revisión exi
 test('la interfaz no guarda automáticamente y permite preparar sin hallazgos', () => {
   assert.ok(ui.includes("proposeButton.disabled=!analysisInput&&!$('codingAssistantQuestion').value.trim();"));
   assert.match(ui, /Revisa el diff completo/);
-  assert.match(ui, /if\(!analysisInput\)/);
+  assert.match(ui, /if\(instruction\)/);
 });
