@@ -35,5 +35,14 @@ test('la cancelación de la solicitud del cliente aborta también la llamada al 
  assert.equal(upstreamSignal.aborted,true);
 });
 test('no revela errores del proveedor ni credenciales',async()=>{const h=createGateway({fetcher:async()=>new Response('denied',{status:401})});const r=await h(request({task:'general',provider:'openai',messages}),env,identity('owner@example.com'));const d=await r.json();assert.equal(r.status,502);assert.ok(!JSON.stringify(d).includes(env.OPENAI_API_KEY))});
+test('limita el cuerpo de respuesta del proveedor antes de parsear JSON',async()=>{
+ const oversized=JSON.stringify({choices:[{message:{content:'x'.repeat(130000)}}]});
+ const h=createGateway({fetcher:async()=>new Response(oversized,{headers:{'content-type':'application/json'}})});
+ const response=await h(request({task:'general',provider:'openai',messages}),env,identity('owner@example.com'));
+ assert.equal(response.status,502);
+ const body=await response.json();
+ assert.match(body.error,/demasiado extensa/);
+ assert.ok(!JSON.stringify(body).includes('x'.repeat(100)));
+});
 test('falla cerrado si falta secreto del proveedor',async()=>{const h=createGateway({fetcher:async()=>{throw Error('no debe llamar')}});const r=await h(request({task:'general',provider:'openai',messages}),{...env,OPENAI_API_KEY:''},identity('owner@example.com'));assert.equal(r.status,502)});
 test('no transmite sin Access aunque el correo llegue en JSON',async()=>{let n=0;const h=createGateway({fetcher:async()=>{n++;return new Response('{}')}});const r=await h(request({task:'general',provider:'openai',messages,email:'owner@example.com'}),env,{});assert.equal(r.status,401);assert.equal(n,0)});
