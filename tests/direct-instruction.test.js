@@ -36,7 +36,7 @@ test('la propuesta usa la versión guardada, el hash y el flujo de revisión exi
 });
 
 test('la interfaz no guarda automáticamente y permite preparar sin hallazgos', () => {
-  assert.match(ui, /proposeButton\.disabled=!analysisInput&&!\\$\\('codingAssistantQuestion'\\)\.value\.trim\(\)/);
+  assert.ok(ui.includes("proposeButton.disabled=!analysisInput&&!$('codingAssistantQuestion').value.trim();"));
   assert.match(ui, /Revisa el diff completo/);
   assert.match(ui, /if\(!analysisInput\)/);
 });
