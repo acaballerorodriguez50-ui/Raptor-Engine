@@ -7,6 +7,13 @@ const $=id=>document.getElementById(id);
 const make=(tag,cls='',value='')=>Object.assign(document.createElement(tag),{className:cls,textContent:value});
 const MAX_FILES=4,MAX_CHARS=12000;
 
+export function bindQuestionInput(question,listener){
+ if(!question||typeof question.addEventListener!=='function'||typeof question.removeEventListener!=='function'||typeof listener!=='function')
+  throw new TypeError('Se necesita un campo de pregunta y un listener válidos.');
+ question.addEventListener('input',listener);
+ return()=>question.removeEventListener('input',listener);
+}
+
 export function initCodingAssistantPanel({projectId,core,analysis,onOpenFile,onPrepareInstruction,getLearningPanel=()=>null}={}){
  const root=$('codingAssistantPanel');
  if(!root)return{destroy(){}};
@@ -14,7 +21,7 @@ export function initCodingAssistantPanel({projectId,core,analysis,onOpenFile,onP
  const adapter=createCodingAssistantAdapter({projectId,core});
  const status=make('p','hint coding-assistant-status','Cargando proyecto…');
  const filesBox=$('codingAssistantFiles'),context=$('codingAssistantContext'),output=$('codingAssistantOutput');
- const analyzeButton=$('codingAssistantAnalyze'),explainButton=$('codingAssistantExplain'),proposeButton=$('codingAssistantPropose'),openButton=$('codingAssistantOpenFile');
+ const analyzeButton=$('codingAssistantAnalyze'),explainButton=$('codingAssistantExplain'),proposeButton=$('codingAssistantPropose'),openButton=$('codingAssistantOpenFile'),questionInput=$('codingAssistantQuestion');
  const updateStatus=(message,kind='')=>{if(!alive)return;status.textContent=message;status.className='hint'+(kind?' '+kind:'')};
  const showOutput=value=>{output.textContent=value;output.hidden=false};
  const refreshActions=()=>{
@@ -22,7 +29,7 @@ export function initCodingAssistantPanel({projectId,core,analysis,onOpenFile,onP
   $('codingAssistantSelection').textContent=count+' de '+MAX_FILES+' archivos seleccionados';
   $('codingAssistantPrepare').disabled=!count||count>MAX_FILES;
   explainButton.disabled=!selectedIssue;
-  proposeButton.disabled=!analysisInput&&!$('codingAssistantQuestion').value.trim();
+  proposeButton.disabled=!analysisInput&&!questionInput.value.trim();
   openButton.disabled=!selectedIssue?.path;
  };
  const renderFiles=()=>{
@@ -85,9 +92,9 @@ export function initCodingAssistantPanel({projectId,core,analysis,onOpenFile,onP
   }catch(error){if(alive)updateStatus(error.message||'No se pudieron consultar los hallazgos.','warn')}
   finally{if(alive){analyzeButton.disabled=false;refreshActions()}}
  };
- $('codingAssistantQuestion').addEventListener('input',refreshActions);
+ const unbindQuestionInput=bindQuestionInput(questionInput,refreshActions);
  proposeButton.onclick=async()=>{
-  const instruction=$('codingAssistantQuestion').value.trim();
+  const instruction=questionInput.value.trim();
   if(instruction){
    if(typeof onPrepareInstruction!=='function'){updateStatus('La preparación directa no está disponible. No se modificó ningún archivo.','warn');return}
    proposeButton.disabled=true;updateStatus('Comprobando la instrucción y preparando una propuesta exacta…');
@@ -112,7 +119,7 @@ export function initCodingAssistantPanel({projectId,core,analysis,onOpenFile,onP
   if(!selectedIssue)return;
   explainButton.disabled=true;updateStatus('Raptor está comparando la señal con sus reglas y memoria local…');
   try{
-   const userQuestion=$('codingAssistantQuestion').value.trim();
+   const userQuestion=questionInput.value.trim();
    const detail=[selectedIssue.detail,userQuestion?'Pregunta del usuario: '+userQuestion:''].filter(Boolean).join(' · ');
    const result=await adapter.reasonAboutIssue({code:selectedIssue.code,path:selectedIssue.path,line:selectedIssue.line,detail},{versionId:workspace.version.id});
    if(!alive)return;
@@ -165,5 +172,5 @@ export function initCodingAssistantPanel({projectId,core,analysis,onOpenFile,onP
  const onSaved=event=>{if(event.detail?.projectId===projectId){context.hidden=true;output.hidden=true;selectedIssue=null;report=null;analysisInput=null;load().then(()=>updateStatus('Se guardó una versión nueva. El asistente se actualizó con los archivos guardados.')).catch(error=>updateStatus(error.message||'No se pudo actualizar.','warn'))}};
  document.addEventListener('raptor-editor-saved',onSaved);
  load().catch(error=>updateStatus(error.message||'No se pudo cargar el proyecto.','warn'));
- return{destroy(){alive=false;document.removeEventListener('raptor-editor-saved',onSaved);status.remove()}};
+ return{destroy(){alive=false;unbindQuestionInput();document.removeEventListener('raptor-editor-saved',onSaved);status.remove()}};
 }
