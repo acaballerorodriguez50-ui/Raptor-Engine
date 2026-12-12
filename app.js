@@ -14,7 +14,7 @@ const D=(t,c='',x='')=>Object.assign(document.createElement(t),{className:c,text
 const assistantEditor=initAssistantEditor();
 const raptorAI=createRaptorCore({localReasoner:reasonAboutIssue});
 const projectAnalysis=createProjectAnalysis({getProjectId:()=>pid,getHead:async id=>(await V.snaps(id)).reduce((a,b)=>!a||b.n>a.n?b:a,null),readFiles:id=>V.read(id),analyze:analyzeSnapshot,core:raptorAI,onStateChange:state=>{const button=$('analysisCancel');if(button){button.hidden=!state.active;button.disabled=!state.active}}});
-document.addEventListener('raptor-editor-saved',event=>{if(event.detail?.projectId===pid)projectAnalysis.clear({projectId:pid})});
+document.addEventListener('raptor-editor-saved',event=>{if(event.detail?.projectId===pid){projectAnalysis.clear({projectId:pid});void refreshWorkSummary(event.detail.projectId)}});
 
 function hasUnsavedDraft(){
  if(pendingPatch||assistantEditor.hasUnsaved())return true;
@@ -106,6 +106,7 @@ async function scheduleAutomaticDiagnostic(){renderHealthState(await readHealthS
 const fmt=t=>new Date(t).toLocaleString('es',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
 const when=t=>{const d=Date.now()-t;if(!(d>=0))return fmt(t);const m=Math.round(d/6e4);if(m<1)return`hace un momento (${fmt(t)})`;if(m<60)return`hace ${m} min (${fmt(t)})`;const h=Math.round(m/60);if(h<24)return`hace ${h} h (${fmt(t)})`;const n=Math.round(h/24);return n===1?`ayer (${fmt(t)})`:n<30?`hace ${n} días (${fmt(t)})`:fmt(t)};
 const nver=n=>`${n} ${n===1?'versión':'versiones'}`,narch=n=>`${n} ${n===1?'archivo':'archivos'}`;
+async function refreshWorkSummary(id=pid){if(!id||currentView!=='work')return;const summary=(await V.summaries()).find(item=>item.id===id);if(pid!==id||currentView!=='work'||!summary)return;$('wsum').textContent=summary.versions?`${nver(summary.versions)} · ${narch(summary.files)} en la última`:'Aún no tiene versiones';const origin=summary.source?.type==='github'?'Origen: GitHub '+summary.source.owner+'/'+summary.source.repo+' · commit '+summary.source.commitSha.slice(0,12):'';$('wsum2').textContent=[summary.last?'Última actividad: '+when(summary.last):'Todavía no hay nada guardado: toca «Añadir archivos» para guardar la primera versión.',origin].filter(Boolean).join('\n')}
 const KIND={dev:'normal',stable:'estable',restore:'punto de restauración'};
 const same=n=>n.normalize('NFC').toLowerCase();
 function updateBackupTargetHint(history=[]){
@@ -167,9 +168,9 @@ addEventListener('popstate',e=>safe(async()=>{const s=e.state;if(busy){history.p
  if(s&&s.v==='settings'){settingsReturn=s.returnView||'home';show('settings');return}
  if(s&&s.v==='work'&&s.id)await openProject(s.id,true);else await goHome()})());
 history.replaceState(null,'');
-async function renderWork(){const my=++seq,id=pid;learningPanelController=null;codingAssistantController?.destroy();codingAssistantController=null;$('fileBrowser').hidden=true;$('fileList').replaceChildren();$('fileContent').textContent='Selecciona un archivo para consultarlo.';$('analysis').hidden=true;$('analysisOut').textContent='';const ss=(await V.summaries()).find(x=>x.id===id);if(my!==seq||pid!==id)return;
+async function renderWork(){const my=++seq,id=pid;learningPanelController=null;codingAssistantController?.destroy();codingAssistantController=null;$('fileBrowser').hidden=true;$('fileList').replaceChildren();$('fileContent').textContent='Selecciona un archivo para consultarlo.';$('analysis').hidden=true;$('analysisOut').textContent='';let ss=(await V.summaries()).find(x=>x.id===id);if(my!==seq||pid!==id)return;
  if(!ss){out('Ese proyecto ya no está disponible.');pid=null;++seq;show('home');await renderHome();await status();return}
- await assistantEditor.open(id);if(my!==seq||pid!==id)return;
+ await assistantEditor.open(id);if(my!==seq||pid!==id)return;ss=(await V.summaries()).find(x=>x.id===id);if(!ss)return;
  codingAssistantController=initCodingAssistantPanel({projectId:id,core:raptorAI,analysis:projectAnalysis,getLearningPanel:()=>learningPanelController,onPrepareInstruction:async({instruction,selectedPaths})=>{
  const text=String(instruction||'').trim();
  const patterns=[/^cambia el texto "([\s\S]{1,500}?)" por "([\s\S]{0,500}?)" en ([^\r\n]{1,240})\.?$/i,/^reemplaza "([\s\S]{1,500}?)" por "([\s\S]{0,500}?)" en ([^\r\n]{1,240})\.?$/i];
@@ -445,7 +446,7 @@ function showPreparedPatch({id,base,files,prepared,proposal=null}={}){
  $('patchAccept').disabled=!review.complete;
  const reviewStatus=review.complete?'Diff completo: '+review.lineCount+' líneas. Revisa todo el contenido antes de aceptar.':'Revisión incompleta: el guardado está bloqueado.';
  $('patchMeta').textContent=(proposal?'Propuesta: '+proposal.title+' · ':'')+'Proyecto: '+$('wname').textContent+' · Archivo: '+path+' · Versión base: #'+base.n+' · '+prepared.summary[0].oldBytes+' → '+prepared.summary[0].newBytes+' bytes. '+reviewStatus+' Aún no se ha guardado.';
- $('patchReview').hidden=false;$('patchReview').scrollIntoView({block:'nearest'});
+ $('patchReview').hidden=false;window.RaptorWorkspace?.activate('changes',{scroll:true});$('patchReview').scrollIntoView({block:'nearest'});
 }
 // ---- Cambios de texto con revisión y autorización explícita ----
 function clearPatchReview(){pendingPatch=null;$('patchAccept').disabled=true;$('patchReview').hidden=true;$('patchDiff').textContent='';$('patchMeta').textContent=''}
