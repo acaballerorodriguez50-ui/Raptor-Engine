@@ -7,7 +7,7 @@ import vm from 'node:vm';
 import * as db from '../db.js';
 import * as V from '../vcs.js';
 import { classify, createChatEngine, describeCapabilities, MAX_INPUT } from '../chat-engine.js';
-import { initChat } from '../chat-ui.js';
+import { initChat, safyrState } from '../chat-ui.js';
 import { createForgeFlow } from '../forge-flow.js';
 import { createChangeFlow } from '../change-flow.js';
 import { preparePatch } from '../patch.js';
@@ -19,6 +19,19 @@ import { makeDoc, CHAT_IDS } from './helpers/fake-dom.js';
 
 const enc = new TextEncoder();
 beforeEach(async () => { await db.close(); db.use(db.TEMP + randomUUID().replaceAll('-', '')); });
+
+// ---------- Estados visuales reales de Safyr ----------
+test('Safyr distingue análisis, escritura, lectura, preparación y ejecución según la acción real',()=>{
+  assert.equal(safyrState('intent','analyze'),'analyzing');
+  assert.equal(safyrState('intent','unknown'),'replying');
+  assert.equal(safyrState('intent','read-file'),'reading');
+  assert.equal(safyrState('intent','change'),'preparing');
+  assert.equal(safyrState('intent','create'),'processing');
+  assert.equal(safyrState('action','prepare-change'),'preparing');
+  assert.equal(safyrState('action','read-file'),'reading');
+  assert.equal(safyrState('action','open-project'),'switching');
+  assert.equal(safyrState('action','confirm-restore'),'processing');
+});
 
 // ---------- Clasificador determinista ----------
 test('el clasificador reconoce las órdenes documentadas y no inventa intenciones', () => {
