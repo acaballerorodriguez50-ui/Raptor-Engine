@@ -70,25 +70,6 @@ header h1::before{background-image:url("safyr-emblem-192.webp");border-radius:8p
 .chat-drawer,.chat-workspace{background:var(--safyr-surface)}
 :focus-visible{outline-color:var(--safyr-sapphire-hi)}
 
-/* ---- Estados de Safyr: solo aparecen mientras el sistema realmente trabaja (data-safyr lo fija chat-ui.js) ---- */
-.chat-wait{min-height:56px}
-.chat-wait p{color:var(--safyr-muted);font-style:italic}
-.chat-wait::after{content:"";position:absolute;pointer-events:none}
-/* Escribiendo / preparando respuesta: tres puntos junto al emblema */
-.chat-wait[data-safyr="replying"]::after{left:14px;top:46px;width:4px;height:4px;border-radius:50%;background:var(--safyr-sapphire-hi);box-shadow:8px 0 var(--safyr-sapphire-hi),16px 0 var(--safyr-sapphire-hi);animation:safyr-dots 1.4s ease-in-out infinite}
-/* Analizando: anillo azul de giro suave */
-.chat-wait[data-safyr="analyzing"]::after{left:-7px;top:-5px;width:54px;height:54px;border-radius:50%;border:2px solid transparent;border-top-color:var(--safyr-sapphire-hi);border-right-color:#6ea2ff55;animation:safyr-spin 2s linear infinite}
-/* Procesando: doble órbita discreta y brillo sobrio */
-.chat-wait[data-safyr="processing"]::after{left:-8px;top:-6px;width:56px;height:56px;border-radius:50%;border:2px dotted var(--safyr-sapphire-hi);box-shadow:0 0 10px #2457e666;animation:safyr-spin 3.2s linear infinite reverse}
-/* Completado: un único destello breve y vuelta al reposo */
-.chat-done::before{animation:safyr-flash .9s ease-out 1}
-@keyframes safyr-spin{to{transform:rotate(360deg)}}
-@keyframes safyr-dots{0%,100%{opacity:.35}50%{opacity:1}}
-@keyframes safyr-flash{0%{box-shadow:0 0 8px #2457e640}35%{box-shadow:0 0 18px 4px #6ea2ffaa}100%{box-shadow:0 0 8px #2457e640}}
-@media(prefers-reduced-motion:reduce){
-  .chat-wait::after,.chat-done::before,.welcome-emblem{animation:none}
-}
-
 /* Navegación lateral Safyr: plata perlada protagonista, titanio satinado y zafiro eléctrico. */
 .chat-drawer{background:linear-gradient(160deg,#17243A 0%,#101726 58%,#0B1220 100%);border-right-color:var(--safyr-titanium)}
 .chat-drawer-head{background:linear-gradient(160deg,#17243A,#101726)}
