@@ -3,11 +3,11 @@
    Sin JavaScript, sin dependencias, sin fuentes externas. */
 :root{
   /* Fondos: grafito y azul noche */
-  --safyr-night:#0a0f1c;--safyr-surface:#101726;--safyr-panel:#161e2e;--safyr-raised:#1d2739;--safyr-line:#2b3649;
+  --safyr-night:#0B1220;--safyr-surface:#101726;--safyr-panel:#17243A;--safyr-raised:#1d2739;--safyr-line:#2b3649;
   /* Plata perlada (principal) y titanio satinado (detalle) */
-  --safyr-pearl:#e6ebf2;--safyr-silver:#c9d1dd;--safyr-muted:#a8b3c4;--safyr-titanium:#8793a6;--safyr-titanium-line:#3b4659;
+  --safyr-pearl:#DCE3EA;--safyr-silver:#AEB9C6;--safyr-muted:#AEB9C6;--safyr-titanium:#64748B;--safyr-titanium-line:#3b4659;
   /* Azul zafiro eléctrico: solo acciones importantes, selección e interacción */
-  --safyr-sapphire:#2457e6;--safyr-sapphire-deep:#183fb0;--safyr-sapphire-hi:#6ea2ff;--safyr-sapphire-wash:#13213f;--safyr-sapphire-line:#2a4a8f;
+  --safyr-sapphire:#2F6FED;--safyr-sapphire-deep:#1E50C8;--safyr-sapphire-hi:#70A7FF;--safyr-sapphire-wash:#13213f;--safyr-sapphire-line:#2a4a8f;
   /* Semánticos: no dependen de la marca y siempre llevan texto o símbolo además del color */
   --safyr-ok:#3dbb8f;--safyr-warn:#f0b45a;--safyr-error:#f0707a;
 
@@ -89,3 +89,11 @@ header h1::before{background-image:url("safyr-emblem-192.webp");border-radius:8p
 @media(prefers-reduced-motion:reduce){
   .chat-wait::after,.chat-done::before,.welcome-emblem{animation:none}
 }
+
+/* Navegación lateral Safyr: plata perlada protagonista, titanio satinado y zafiro eléctrico. */
+.chat-drawer{background:linear-gradient(160deg,#17243A 0%,#101726 58%,#0B1220 100%);border-right-color:var(--safyr-titanium)}
+.chat-drawer-head{background:linear-gradient(160deg,#17243A,#101726)}
+.chat-drawer-nav button:active{background:var(--safyr-sapphire-wash)}
+.chat-drawer .chat-cap{color:var(--safyr-silver)}
+.chat-drawer .chat-cap-off{color:var(--safyr-muted)}
+.side-menu-handle{border-color:var(--safyr-titanium);background:linear-gradient(135deg,#AEB9C626,#17243A)}
