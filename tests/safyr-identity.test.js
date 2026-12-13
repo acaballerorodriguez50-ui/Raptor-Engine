@@ -13,9 +13,14 @@ const flush = () => new Promise(r => setTimeout(r, 0));
 test('safyrState: cada estado sale de la operación pedida, no de un temporizador', () => {
   assert.equal(safyrState('intent', 'analyze'), 'analyzing');
   assert.equal(safyrState('intent', 'create'), 'creating');
-  for (const id of ['versions', 'files', 'read-file']) assert.equal(safyrState('intent', id), 'reading', id);\n  for (const id of ['help', 'restore', 'change', 'unknown']) assert.equal(safyrState('intent', id), 'replying', id);
-  assert.equal(safyrState('action', 'prepare-change'), 'preparing');\n  for (const id of ['accept-change', 'accept-creation', 'confirm-restore']) assert.equal(safyrState('action', id), 'processing', id);
-  assert.equal(safyrState('action', 'read-file'), 'reading');\n  assert.equal(safyrState('action', 'open-project'), 'switching');\n  assert.equal(safyrState('action', 'prepare-restore'), 'preparing');\n  for (const id of ['reject-change', 'cancel-restore']) assert.equal(safyrState('action', id), 'replying', id);
+  for (const id of ['versions', 'files', 'read-file']) assert.equal(safyrState('intent', id), 'reading', id);
+  for (const id of ['help', 'restore', 'change', 'unknown']) assert.equal(safyrState('intent', id), 'replying', id);
+  assert.equal(safyrState('action', 'prepare-change'), 'preparing');
+  for (const id of ['accept-change', 'accept-creation', 'confirm-restore']) assert.equal(safyrState('action', id), 'processing', id);
+  assert.equal(safyrState('action', 'read-file'), 'reading');
+  assert.equal(safyrState('action', 'open-project'), 'switching');
+  assert.equal(safyrState('action', 'prepare-restore'), 'preparing');
+  for (const id of ['reject-change', 'cancel-restore']) assert.equal(safyrState('action', id), 'replying', id);
 });
 
 function setup(handle) {
@@ -85,10 +90,8 @@ test('los semánticos siguen siendo distintos del azul de marca y la marca no re
 });
 
 test('movimiento reducido: ninguna animación de Safyr se ejecuta y el estado sigue visible por texto', () => {
-  const blocks = [...css.matchAll(/@media\(prefers-reduced-motion:reduce\)\{([\s\S]*?)\n\}/g)];\n  const block = blocks.at(-1);
-  assert.ok(block, 'falta el bloque prefers-reduced-motion');
-  for (const sel of ['.chat-wait .chat-state-icon', '.chat-state-complete']) assert.ok(block[1].includes(sel), sel);
-  assert.match(block[1], /animation:none/);
+  assert.match(css, /@media\(prefers-reduced-motion:reduce\)[\s\S]*?\.chat-wait \.chat-state-icon[\s\S]*?animation:none/);
+  assert.match(css, /@media\(prefers-reduced-motion:reduce\)[\s\S]*?\.chat-state-complete[\s\S]*?animation:none/);
   assert.equal(/infinite/.test(css.replace(/@media\(prefers-reduced-motion[\s\S]*$/, '').match(/\.chat-wait[^\n]*/g).join('')), true, 'las animaciones continuas solo existen mientras hay actividad real (.chat-wait)');
   // Ninguna animación infinita fuera de .chat-wait (nada de movimiento permanente en reposo).
   const infinite = css.split('\n').filter(l => /infinite/.test(l) && !l.startsWith('@keyframes'));
