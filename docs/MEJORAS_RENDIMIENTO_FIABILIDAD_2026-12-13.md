@@ -51,15 +51,15 @@ Cambios incrementales sobre la rama de auditoría, sin reescritura general, sin 
 
 ## Resultado de CI y benchmark reproducible
 
-GitHub Actions run `49176229400`: sintaxis superada, **541/541 pruebas**, 0 fallidas y 0 omitidas; preparación de Cloudflare Pages superada sin publicar.
+GitHub Actions run `49176327005`: sintaxis superada, **541/541 pruebas**, 0 fallidas y 0 omitidas; preparación de Cloudflare Pages superada sin publicar.
 
 En Node.js 22.23.5 sobre Linux x64 con fake-indexeddb (no es una medición del teléfono):
 
 | Caso | Bytes consultados | Mediana |
 |---|---:|---:|
-| Leer snapshot completo, 24 archivos × 4 KiB | 98.304 | 2,927 ms |
-| Leer contexto seleccionado, 4 archivos × 4 KiB | 16.384 | 1,070 ms |
-| Inventario de 24 archivos (metadatos, blob por vez) | 0 bytes de contenido retenidos al terminar | 7,870 ms |
-| Combinar 20 archivos (5 iguales, 10 reemplazos, 5 nuevos) | comparación directa | 0,330 ms |
+| Leer snapshot completo, 24 archivos × 4 KiB | 98.304 | 2,150 ms |
+| Leer contexto seleccionado, 4 archivos × 4 KiB | 16.384 | 0,472 ms |
+| Inventario de 24 archivos (metadatos, blob por vez) | 0 bytes de contenido retenidos al terminar | 4,120 ms |
+| Combinar 20 archivos (5 iguales, 10 reemplazos, 5 nuevos) | comparación directa | 0,124 ms |
 
-En este fixture, el contexto seleccionado consulta una sexta parte de los bytes y su mediana fue aproximadamente un 63 % menor que la lectura completa. Es un resultado de Node/fake-indexeddb y no debe extrapolarse como porcentaje de mejora en Android. El inventario prioriza reducir memoria retenida, no velocidad.
+En este fixture, el contexto seleccionado consulta una sexta parte de los bytes y su mediana fue aproximadamente un 78 % menor que la lectura completa. Es un resultado de Node/fake-indexeddb y no debe extrapolarse como porcentaje de mejora en Android. El inventario prioriza reducir memoria retenida, no velocidad.
