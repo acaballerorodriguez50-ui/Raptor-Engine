@@ -32,7 +32,7 @@ export function initChat({ engine, getActiveProject, onNavigate, doc = document 
   const log = $('chatLog'), input = $('chatInput'), sendButton = $('chatSend'), ws = $('chatWorkspace'), wsTitle = $('chatWorkspaceTitle'),
     wsBody = $('chatWorkspaceBody'), wsActions = $('chatWorkspaceActions'), wsToggle = $('chatWorkspaceToggle'), drawer = $('chatDrawer'),
     backdrop = $('chatBackdrop'), drawerOpen = $('chatDrawerOpen'), projectLabel = $('chatProject');
-  let sending = false, lastView = null, lastFocus = null;
+  let sending = false, lastView = null, lastWorkspaceMessage = null, lastFocus = null;
 
   const scrollDown = () => { log.lastElementChild?.scrollIntoView({ block: 'end' }); };
   function addMessage(role, text, extra = {}) {
@@ -135,24 +135,43 @@ export function initChat({ engine, getActiveProject, onNavigate, doc = document 
     result(v) { wsBody.append(el('pre', 'chat-code', v.text)); }
   };
 
-  function showWorkspace(view, actions = []) {
+  function showWorkspace(view, actions = [], message = lastWorkspaceMessage) {
     const render = renderers[view?.kind];
-    if (!render) return false;
+    if (!render || !message) return false;
     lastView = { view, actions };
-    wsTitle.textContent = view.title || 'Espacio de trabajo';
+    lastWorkspaceMessage = message;
+    wsTitle.textContent = view.title || 'Detalles';
     wsBody.replaceChildren(); wsActions.replaceChildren();
     render(view);
     if (actions.length) wsActions.append(actionRow(actions));
-    ws.hidden = false; wsToggle.hidden = false; wsToggle.setAttribute('aria-expanded', 'true');
+    // El resultado se inserta dentro de la respuesta que lo produjo: nunca queda como tarjeta independiente.
+    message.append(wsToggle, ws);
+    ws.hidden = false;
+    wsToggle.hidden = false;
+    wsToggle.textContent = 'Ocultar detalles';
+    wsToggle.setAttribute('aria-expanded', 'true');
     ws.scrollIntoView({ block: 'nearest' });
     return true;
   }
-  function hideWorkspace() { ws.hidden = true; wsToggle.setAttribute('aria-expanded', 'false'); }
-  wsToggle.onclick = () => { if (!ws.hidden) hideWorkspace(); else if (lastView) showWorkspace(lastView.view, lastView.actions); };
+  function hideWorkspace() {
+    ws.hidden = true;
+    wsToggle.textContent = 'Ver detalles';
+    wsToggle.hidden = !lastView || !lastWorkspaceMessage;
+    wsToggle.setAttribute('aria-expanded', 'false');
+  }
+  function clearWorkspace() {
+    ws.hidden = true;
+    lastView = null;
+    lastWorkspaceMessage = null;
+    wsToggle.hidden = true;
+    wsToggle.setAttribute('aria-expanded', 'false');
+  }
+  wsToggle.onclick = () => { if (!ws.hidden) hideWorkspace(); else if (lastView) showWorkspace(lastView.view, lastView.actions, lastWorkspaceMessage); };
   $('chatWorkspaceClose').onclick = hideWorkspace;
 
   const WORKSPACE_ACTIONS = new Set(['proposal', 'restore', 'change']);
   function present(result) {
+    clearWorkspace();
     const inWorkspace = result.view && WORKSPACE_ACTIONS.has(result.view.kind);
     const box = addMessage('assistant', result.text, { error: result.error, actions: inWorkspace ? [] : result.actions });
     // Completado: un destello único (la animación se reproduce una sola vez al crearse el mensaje); los errores no lo reciben.
@@ -170,9 +189,9 @@ export function initChat({ engine, getActiveProject, onNavigate, doc = document 
       box.append(details);
       scrollDown();
     } else if (result.view) {
-      if (!showWorkspace(result.view, inWorkspace ? (result.actions || []) : [])) hideWorkspace();
+      if (!showWorkspace(result.view, inWorkspace ? (result.actions || []) : [], box)) clearWorkspace();
     } else if (result.status && ['saved', 'saved-unverified', 'saved-reanalysis-failed', 'failed', 'stale', 'restored', 'rejected', 'cancelled', 'other-project', 'no-pending'].includes(result.status)) {
-      showWorkspace({ kind: 'result', title: 'Resultado', text: result.text }, []);
+      showWorkspace({ kind: 'result', title: 'Resultado', text: result.text }, [], box);
     } else hideWorkspace();
   }
   function setBusy(value) {
@@ -195,7 +214,7 @@ export function initChat({ engine, getActiveProject, onNavigate, doc = document 
     const text = input.value.trim();
     if (!text || sending) return;
     input.value = '';
-    hideWorkspace();
+    clearWorkspace();
     addMessage('user', text);
     await withBusy(() => engine.handle(text), safyrState('intent', classify(text).intent));
   }
@@ -215,7 +234,7 @@ export function initChat({ engine, getActiveProject, onNavigate, doc = document 
   drawerOpen.onclick = openDrawer; $('chatDrawerClose').onclick = closeDrawer; backdrop.onclick = closeDrawer;
   doc.addEventListener('keydown', event => { if (event.key === 'Escape') closeDrawer(); });
   for (const button of drawer.querySelectorAll('[data-chat-nav]')) button.onclick = () => { closeDrawer(); onNavigate(button.dataset.chatNav); };
-  $('chatNew').onclick = () => { if (sending) return; log.replaceChildren(); wsBody.replaceChildren(); wsActions.replaceChildren(); lastView = null; hideWorkspace(); wsToggle.hidden = true; closeDrawer(); greet(); };
+  $('chatNew').onclick = () => { if (sending) return; log.replaceChildren(); wsBody.replaceChildren(); wsActions.replaceChildren(); clearWorkspace(); closeDrawer(); greet(); };
 
   const cap = engine.capabilities?.();
   function renderCapabilities() {
