@@ -299,13 +299,14 @@ test('interfaz: saluda, muestra el proyecto y las capacidades locales y externas
 
 test('interfaz: enviar un mensaje añade la respuesta y abre el espacio de trabajo, que se puede ocultar', async () => {
   const { $ } = uiSetup(createChatEngine(fakeTools()));
-  assert.equal($('chatWorkspace').hidden, true); assert.equal($('chatWorkspaceToggle').hidden, true);
+  assert.equal($('chatWorkspace'), null, 'no existe un panel de trabajo separado antes de una respuesta');
   $('chatInput').value = 'analiza el proyecto';
   await $('chatSend').onclick(); await flush();
   const msgs = texts($('chatLog'));
   assert.equal(msgs.at(-2), 'analiza el proyecto'); assert.match(msgs.at(-1), /Análisis estático de «Turbo»/);
   assert.equal($('chatInput').value, ''); assert.equal($('chatSend').disabled, false);
   assert.equal($('chatWorkspace').hidden, false);
+  assert.equal($('chatWorkspace').parent, $('chatLog').lastElementChild, 'los detalles pertenecen a la respuesta que los produjo');
   assert.match($('chatWorkspaceBody').textContent, /\[ERROR\] a\.js:3 — X: d/);
   $('chatWorkspaceClose').onclick();
   assert.equal($('chatWorkspace').hidden, true);
@@ -334,6 +335,7 @@ test('interfaz: propuesta y restauración muestran sus botones junto al contenid
   assert.deepEqual(wsButtons.map(b => b.textContent), ['Aceptar y guardar como nueva versión', 'Rechazar']);
   assert.equal($('chatWorkspaceActions').querySelectorAll('button').length, 2, 'las acciones se muestran una sola vez en los detalles de esta respuesta');
   assert.equal($('chatLog').lastElementChild.querySelectorAll('button').filter(b => /Aceptar y guardar|Rechazar/.test(b.textContent)).length, 2, 'los botones pertenecen a la respuesta y no están duplicados');
+  assert.equal($('chatWorkspace').parent, $('chatLog').lastElementChild, 'los controles y el contenido están dentro de la respuesta');
   assert.match($('chatWorkspaceBody').textContent, /<html>/);
   wsButtons[0].onclick(); await flush();
   assert.equal(tools.calls.filter(c => c[0] === 'acceptCreation').length, 1);
