@@ -214,7 +214,7 @@ body.workspace-ready .workspace-group[open]>summary{display:none}
 
 
 /* Navegación inferior plegable y adaptable a pantallas pequeñas. */
-body{padding-bottom:calc(142px + env(safe-area-inset-bottom))}
+body.bottom-nav-expanded{padding-bottom:calc(142px + env(safe-area-inset-bottom))}\nbody.bottom-nav-expanded .chat-composer{bottom:calc(118px + env(safe-area-inset-bottom))}
 #bottomNav.bottom-nav{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:100;width:min(100%,720px);display:flex;flex-direction:column;gap:0;padding:6px max(10px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));border:0;border-top:1px solid var(--raptor-line);border-radius:14px 14px 0 0;background:#101519f5;backdrop-filter:blur(10px)}
 .bottom-nav-toggle{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:42px;margin:0;padding:6px 12px;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--raptor-text);font-size:14px;font-weight:700}
 .bottom-nav-toggle-label{letter-spacing:.04em}
