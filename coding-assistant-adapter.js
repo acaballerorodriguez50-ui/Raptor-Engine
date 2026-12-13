@@ -17,6 +17,7 @@ export function createCodingAssistantAdapter({projectId,core,vcs=V}={}){
  if(!core||typeof core!=='object')throw Error('El núcleo de Raptor no está disponible.');
 
  const currentHead=async()=>{
+  if(typeof vcs.workspaceHead==='function')return vcs.workspaceHead(projectId);
   const [projects,snapshots]=await Promise.all([vcs.summaries(),vcs.snaps(projectId)]);
   const project=projects.find(item=>item.id===projectId);
   if(!project)throw Error('El proyecto ya no existe en Raptor.');
@@ -27,14 +28,20 @@ export function createCodingAssistantAdapter({projectId,core,vcs=V}={}){
 
  const getWorkspace=async()=>{
   const {project,snapshot}=await currentHead();
-  const files=await vcs.read(snapshot.id);
+  let files;
+  if(typeof vcs.inspectFiles==='function'){
+   files=await vcs.inspectFiles(snapshot.id);
+   files=files.map(file=>Object.freeze({path:file.path,size:file.size,editable:!file.binary&&file.validUtf8&&file.size<=MAX_FILE_BYTES}));
+  }else{
+   const all=await vcs.read(snapshot.id);
+   files=Object.keys(all).map(path=>Object.freeze({path,size:all[path]?.byteLength??0,editable:decodeText(all[path])!==null}));
+  }
+  const latest=await currentHead();
+  if(latest.snapshot.id!==snapshot.id)throw Error('El proyecto cambió mientras se preparaba el inventario. Actualiza el asistente.');
   return Object.freeze({
    project:Object.freeze({id:project.id,name:project.name}),
    version:Object.freeze({id:snapshot.id,number:snapshot.n}),
-   files:Object.freeze(Object.keys(files).sort((a,b)=>a.localeCompare(b,'es')).map(path=>{
-    const bytes=files[path];
-    return Object.freeze({path,size:bytes?.byteLength??0,editable:decodeText(bytes)!==null});
-   }))
+   files:Object.freeze(files.sort((a,b)=>a.path.localeCompare(b.path,'es')))
   });
  };
 
@@ -45,7 +52,7 @@ export function createCodingAssistantAdapter({projectId,core,vcs=V}={}){
   if(versionId&&versionId!==snapshot.id)throw Error('El proyecto cambió desde que abriste el asistente. Actualiza los archivos antes de continuar.');
   const unique=[...new Set(paths)];
   if(unique.length>maxFiles)throw Error('El contexto supera el máximo de '+maxFiles+' archivos seleccionados.');
-  const files=await vcs.read(snapshot.id),selected=[];
+  const files=typeof vcs.readMany==='function'?await vcs.readMany(snapshot.id,unique):await vcs.read(snapshot.id),selected=[];
   let remaining=maxChars;
   for(const path of unique){
    if(typeof path!=='string'||!Object.hasOwn(files,path))throw Error('El archivo seleccionado ya no existe: '+String(path));
@@ -56,6 +63,8 @@ export function createCodingAssistantAdapter({projectId,core,vcs=V}={}){
    selected.push(Object.freeze({path,content:value,truncated:value.length<content.length}));
    remaining-=value.length;
   }
+  const latest=await currentHead();
+  if(latest.snapshot.id!==snapshot.id)throw Error('El proyecto cambió mientras se preparaba el contexto. Actualiza los archivos antes de continuar.');
   return Object.freeze({versionId:snapshot.id,files:Object.freeze(selected),totalChars:maxChars-remaining});
  };
 
