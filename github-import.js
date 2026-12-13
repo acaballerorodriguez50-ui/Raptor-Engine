@@ -3,6 +3,7 @@ import {checkPath,checkCollisions,LIM} from './zip.js';
 import {importExternalProject,updateExternalProject,projects,snaps,read,inspectSnapshot,beginGitHubImport,updateGitHubImport,heartbeatGitHubImport,finishGitHubImport} from './vcs.js';
 
 const API='https://api.github.com';
+const MAX_API_JSON_BYTES=5*1024*1024;
 
 const normalizeProjectName=value=>String(value??'').normalize('NFC').toLowerCase();
 const localChangesError=()=>{
@@ -30,6 +31,17 @@ const statusError=status=>status===403||status===429
  :status===404?'No se encontró el repositorio, la referencia o un archivo. Comprueba que el repositorio sea público y que la referencia exista.'
  :'GitHub respondió con un error HTTP '+status+'.';
 
+async function readLimitedResponseText(response,maxBytes,signal){
+ const reader=response?.body?.getReader?.();if(!reader)throw new Error('El navegador no permite limitar la lectura de respuestas de GitHub. No se importó nada.');
+ const chunks=[];let total=0;const cancel=()=>{reader.cancel().catch(()=>{})};
+ if(signal?.aborted){await cancel();throw new Error('Importación cancelada por el usuario.')}
+ signal?.addEventListener('abort',cancel,{once:true});
+ try{while(true){const{done,value}=await reader.read();if(done)break;if(!(value instanceof Uint8Array))throw new Error('GitHub devolvió una respuesta no válida.');total+=value.byteLength;if(total>maxBytes){await cancel();throw new Error('GitHub devolvió una respuesta demasiado extensa. No se importó nada.')}chunks.push(value)}if(signal?.aborted)throw new Error('Importación cancelada por el usuario.')}
+ catch(error){await cancel();if(signal?.aborted)throw new Error('Importación cancelada por el usuario.');throw error}
+ finally{signal?.removeEventListener('abort',cancel)}
+ const bytes=new Uint8Array(total);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength}
+ try{return new TextDecoder('utf-8',{fatal:true}).decode(bytes)}catch{throw new Error('GitHub devolvió una respuesta JSON ilegible.')}
+}
 async function jsonRequest(url,fetchImpl,signal){
  let response;
  try{response=await fetchImpl(url,{method:'GET',headers:{Accept:'application/vnd.github+json'},signal})}
@@ -37,8 +49,8 @@ async function jsonRequest(url,fetchImpl,signal){
  if(signal?.aborted)throw new Error('Importación cancelada por el usuario.');
  if(!response?.ok)throw new Error(statusError(response?.status||0));
  let data;
- try{data=await response.json()}
- catch{throw new Error('GitHub devolvió una respuesta JSON ilegible.')}
+ try{data=JSON.parse(await readLimitedResponseText(response,MAX_API_JSON_BYTES,signal))}
+ catch(error){if(signal?.aborted)throw new Error('Importación cancelada por el usuario.');if(/demasiado extensa|no permite limitar/.test(error?.message||''))throw error;throw new Error('GitHub devolvió una respuesta JSON ilegible.')}
  return data;
 }
 async function rawRequest(url,fetchImpl,maxBytes,signal){
