@@ -130,7 +130,7 @@ const HELP_TEXT = '¡Claro! Te explico qué puedes hacer conmigo.\n\n' +
   'Si quieres crear algo, puedo preparar archivos mediante las plantillas disponibles. Si necesitas modificar un archivo existente, primero te mostraré la propuesta para que revises los cambios y decidas si los apruebas.\n\n' +
   'Por ejemplo, puedes decirme:\n' +
   '• «Analiza el proyecto» para revisar su estado.\n' +
-  '• «Muestra los archivos» para consultar su contenido y estructura.\n' +
+  '• «Muestra los archivos» para consultar el contenido de los archivos y revisar su estructura.\n' +
   '• «Muestra las versiones» para ver el historial.\n' +
   '• «Crea un juego de carreras llamado Turbo» para iniciar una creación con las plantillas disponibles.\n' +
   '• «Quiero modificar index.html» para preparar un cambio revisable.\n\n' +
