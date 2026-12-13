@@ -226,9 +226,13 @@
   <button class="big" id="chatNew" type="button">Nueva conversación</button>
  </section>
 </aside>
-<nav id="bottomNav" aria-label="Navegación principal">
- <button id="navChat" type="button" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5h15v10h-8l-4.5 3.5v-3.5h-2.5z"/></svg><span>Chat</span></button>
+<nav id="bottomNav" class="bottom-nav is-collapsed" aria-label="Navegación principal">
+ <button id="bottomNavToggle" class="bottom-nav-toggle" type="button" aria-expanded="false" aria-controls="bottomNavItems" aria-label="Desplegar navegación"><span aria-hidden="true">☰</span><span class="bottom-nav-toggle-label">Menú</span><span class="bottom-nav-chevron" aria-hidden="true">⌃</span></button>
+ <div id="bottomNavItems" class="bottom-nav-items" hidden>
+  <button id="navChat" type="button" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5h15v10h-8l-4.5 3.5v-3.5h-2.5z"/></svg><span>Chat</span></button>
   <button id="navTools" type="button" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5 12 3.5l8.5 7M5.5 9.5v10h13v-10M9.5 19.5v-6h5v6"/></svg><span>Inicio</span></button>
- <button id="navProjects" type="button" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5h7l2 2h8v10h-17zM3.5 7.5v-2h7l2 2"/></svg><span>Proyectos</span></button>
+  <button id="navProjects" type="button" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5h7l2 2h8v10h-17zM3.5 7.5v-2h7l2 2"/></svg><span>Proyectos</span></button>
+  <button id="navSettings" type="button" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 13.5 1.1.9-1.5 2.6-1.4-.5a7.8 7.8 0 0 1-1.5.9l-.2 1.5h-3l-.3-1.5a7.8 7.8 0 0 1-1.5-.9l-1.4.5-1.5-2.6 1.1-.9a7 7 0 0 1 0-1.8l-1.1-.9 1.5-2.6 1.4.5a7.8 7.8 0 0 1 1.5-.9l.3-1.5h3l.2 1.5a7.8 7.8 0 0 1 1.5.9l1.4-.5 1.5 2.6-1.1.9a7 7 0 0 1 0 1.8Z"/></svg><span>Configuración</span></button>
+ </div>
 </nav>
 <script type="module" src="welcome.js"></script><script type="module" src="workspace-ui.js"></script><script type="module" src="app.js"></script></body></html>
