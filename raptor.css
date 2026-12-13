@@ -249,3 +249,37 @@ body.workspace-ready .workspace-group[open]>summary{display:none}
 @keyframes safyr-drawer-enter{from{transform:translateX(-102%)}to{transform:translateX(0)}}
 .chat-drawer:not([hidden]){animation:safyr-drawer-enter .22s cubic-bezier(.2,.75,.25,1) both}
 @media(prefers-reduced-motion:reduce){.chat-drawer:not([hidden]){animation:none}}
+
+
+/* Optimización de pantalla Android: usa el ancho y alto disponibles sin ocultar
+   las barras del sistema ni interferir con el teclado o las áreas seguras. */
+html{width:100%;min-height:100%;background:var(--safyr-night)}
+body{
+ width:100%;max-width:none;margin:0;
+ min-height:100dvh;
+ padding:max(4px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right))
+          max(4px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
+}
+.app-header{flex:0 0 auto;min-height:46px;margin:0 0 5px;padding:2px 2px 6px}
+.app-header h1{font-size:clamp(18px,4.8vw,22px)}
+body:has(#chatScreen:not([hidden])){height:100dvh;overflow:hidden;display:flex;flex-direction:column}
+body:has(#chatScreen:not([hidden])) #chatScreen{
+ flex:1 1 auto;width:100%;height:auto;min-height:0;margin:0;
+}
+body:has(#chatScreen:not([hidden])) .chat-log{flex:1 1 0;min-height:0}
+.chat-screen{min-height:0}
+.chat-workspace{max-height:min(42dvh,420px)}
+.chat-composer{position:relative;bottom:auto;flex:0 0 auto;padding:7px 0 max(4px,env(safe-area-inset-bottom))}
+.chat-composer textarea{min-height:48px;max-height:22dvh}
+@media(max-width:480px){
+ body{padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right))}
+ .app-header{padding-left:2px}
+ .chat-screen{min-height:0}
+ .chat-log{min-height:0}
+ .chat-drawer{max-width:calc(100vw - 24px)}
+}
+@media(max-height:520px){
+ body:has(#chatScreen:not([hidden])) .chat-log{min-height:0}
+ .chat-composer{padding-top:4px}
+ .chat-composer textarea{max-height:18dvh}
+}
