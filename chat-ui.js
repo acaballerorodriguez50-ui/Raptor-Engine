@@ -156,8 +156,8 @@ export function initChat({ engine, getActiveProject, onNavigate, doc = document 
     const inWorkspace = result.view && WORKSPACE_ACTIONS.has(result.view.kind);
     const box = addMessage('assistant', result.text, { error: result.error, actions: inWorkspace ? [] : result.actions });
     // Completado: un destello único (la animación se reproduce una sola vez al crearse el mensaje); los errores no lo reciben.
-    if (!result.error) { box.className += ' chat-done'; box.dataset.safyr = 'completed'; box.prepend(el('span', 'chat-state-icon chat-state-complete', '✓')); }
-    else { box.dataset.safyr = 'error'; box.prepend(el('span', 'chat-state-icon chat-state-error', SAFYR_ICONS.error)); }
+    if (!result.error) { box.className += ' chat-done'; box.dataset.safyr = 'completed'; box.append(el('span', 'chat-state-icon chat-state-complete', '✓')); }
+    else { box.dataset.safyr = 'error'; box.append(el('span', 'chat-state-icon chat-state-error', SAFYR_ICONS.error)); }
     if (result.view?.kind === 'capabilities') {
       // La ayuda forma parte de la conversación central, no de un panel separado al pie del chat.
       const caps = result.view.capabilities;
