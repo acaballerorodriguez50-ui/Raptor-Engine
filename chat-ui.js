@@ -180,7 +180,7 @@ export function initChat({ engine, getActiveProject, onNavigate, doc = document 
     setBusy(true);
     const wait = addMessage('assistant', SAFYR_LABELS[state] || SAFYR_LABELS.replying, { state });
     try { const result = await work(); wait.remove(); present(result); await refreshProject(); }
-    catch (error) { wait.remove(); const failed = addMessage('assistant', 'No se pudo completar: ' + (error?.message || 'error inesperado'), { error: true, state: 'error' }); failed.dataset.safyr = 'error'; }
+    catch (error) { wait.remove(); const failed = addMessage('assistant', 'No se pudo completar: ' + (error?.message || 'error inesperado'), { error: true }); failed.dataset.safyr = 'error'; failed.setAttribute('role', 'alert'); failed.append(el('span', 'chat-state-icon chat-state-error', SAFYR_ICONS.error)); }
     finally { setBusy(false); input.focus?.(); }
   }
   async function runAction(action, echo = false) {
