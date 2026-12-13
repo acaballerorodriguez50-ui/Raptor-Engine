@@ -169,7 +169,7 @@ test('la cabecera refleja la sección actual y el proyecto abierto',()=>{
 test('la navegación principal es un panel lateral y no existe barra inferior',()=>{
   assert.match(html,/class="side-menu-handle"/);
   assert.match(html,/id="chatDrawer"[^>]*aria-label="Opciones de Raptor"/);
-  for(const target of ['chat','projects','work','logs','tools','settings'])assert.ok(html.includes('data-chat-nav="'+target+'"'));
+  for(const target of ['chat','projects','work','history','logs','tools','settings'])assert.ok(html.includes('data-chat-nav="'+target+'"'));
   assert.doesNotMatch(html,/id="bottomNav"/);
   assert.match(cssFallback,/\.side-menu-handle\{position:fixed;left:0/);
   assert.match(cssFallback,/\.chat-drawer:not\(\[hidden\]\)\{transform:translateX\(0\)\}/);
