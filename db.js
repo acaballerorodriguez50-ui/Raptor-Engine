@@ -29,7 +29,7 @@ export const open=()=>{if(_db)return _db;
  _db=p;p.catch(()=>{if(_db===p)_db=null});return p};
 const R=q=>new Promise((res,rej)=>{q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)});
 const chk=t=>{if(failAt&&--failAt===0){const e=Error('Fallo de almacenamiento simulado');try{t.abort()}catch{}throw e}};
-const W=(s,t)=>({get:k=>R(s.get(k)),all:()=>R(s.getAll()),add:(v,k)=>{chk(t);return R(s.add(v,k))},put:(v,k)=>{chk(t);return R(s.put(v,k))},byP:p=>R(s.index('p').getAll(p)),cnt:p=>R(s.index('p').count(p)),del:k=>{chk(t);return R(s.delete(k))}});
+const W=(s,t)=>({get:k=>R(s.get(k)),all:()=>R(s.getAll()),tail:limit=>new Promise((res,rej)=>{if(!Number.isSafeInteger(limit)||limit<=0)return res([]);const rows=[],q=s.openCursor(null,'prev');q.onsuccess=()=>{const c=q.result;if(!c)return res(rows);rows.push(c.value);if(rows.length>=limit)return res(rows);c.continue()};q.onerror=()=>rej(q.error||Error('No se pudo leer el historial reciente'))}),add:(v,k)=>{chk(t);return R(s.add(v,k))},put:(v,k)=>{chk(t);return R(s.put(v,k))},byP:p=>R(s.index('p').getAll(p)),cnt:p=>R(s.index('p').count(p)),del:k=>{chk(t);return R(s.delete(k))}});
 // Una transacción atómica: o se confirman todas las escrituras de fn, o ninguna.
 // Dentro de fn solo se pueden esperar operaciones de IndexedDB (nunca crypto, red ni temporizadores):
 // si la transacción se cierra antes de que fn termine, tx() lo comunica con un error en lugar de devolver un resultado vacío.
