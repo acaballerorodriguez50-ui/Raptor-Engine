@@ -2,8 +2,8 @@
 // Todas las operaciones quedan limitadas al alcance de ESTA instalación.
 // No consulta ni elimina cachés pertenecientes a otras aplicaciones del mismo origen.
 // Incrementa rN cuando cambie cualquier recurso de F: un mismo nombre de caché nunca debe identificar contenidos distintos.
-const VER='0.3.3',PFX='oc-dev-',C=PFX+VER+'-r36',OLD=['oc-v1','oc-v2'];
-const BUILD='r36:71ed3af3614bc5674cdb79d58fd55a76d2e6639590a50cc08aec429080fa7a86';
+const VER='0.3.3',PFX='oc-dev-',C=PFX+VER+'-r37',OLD=['oc-v1','oc-v2'];
+const BUILD='r37:8284f3e764d1a921ace30983da09b74661505987d2feb7f4e3587996f1813cf3';
 const S=new URL(self.registration.scope),F=['./','index.html','manifest.json','app.js','assistant-editor.js','coding-assistant-adapter.js','coding-assistant-ui.js','legacy-assistant-import.js','db.js','vcs.js','zip.js','selftest.js','analyzer.js','project-analysis.js','repair-workflow.js','patch.js','forge.js','forge-flow.js','chat-engine.js','chat-ui.js','change-flow.js','learning.js','learning-ui.js','raptor-core.js','github-import.js','workspace-ui.js','security.js','welcome.js','raptor-predator-core.svg','raptor-maskable.svg','raptor-predator-core-192.png','raptor-predator-core-512.png','raptor-predator-core.css','raptor.css','safyr-identity.css','safyr-emblem-192.webp','safyr-avatar-128.webp','safyr-wings.svg'];
 const inScope=u=>u.origin===S.origin&&u.pathname.startsWith(S.pathname);
 const ours=async n=>{const ks=await(await caches.open(n)).keys();return ks.length>0&&ks.every(r=>inScope(new URL(r.url)))};
