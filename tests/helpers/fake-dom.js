@@ -3,7 +3,7 @@ export class El {
   constructor(doc, tag) { this.doc = doc; this.tagName = tag.toUpperCase(); this.children = []; this.parent = null; this.className = ''; this._text = ''; this.hidden = false; this.disabled = false; this.value = ''; this.attrs = {}; this.dataset = {}; this.style = {}; this.type = ''; this.onclick = null; this.onkeydown = null; }
   get textContent() { return this._text + this.children.map(c => c.textContent).join(''); }
   set textContent(v) { this._text = String(v); this.children.forEach(c => { c.parent = null; }); this.children = []; }
-  append(...nodes) { for (const n of nodes) { n.parent = this; this.children.push(n); } }
+  append(...nodes) { for (const n of nodes) { if (n.parent) n.parent.children = n.parent.children.filter(c => c !== n); n.parent = this; this.children.push(n); } }
   replaceChildren(...nodes) { this.children.forEach(c => { c.parent = null; }); this.children = []; this.append(...nodes); }
   remove() { if (this.parent) { this.parent.children = this.parent.children.filter(c => c !== this); this.parent = null; } }
   get firstElementChild() { return this.children[0] ?? null; }
