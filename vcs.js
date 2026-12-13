@@ -5,7 +5,7 @@ const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(
 export const sha=async b=>hex(await crypto.subtle.digest('SHA-256',b));
 export const th=t=>sha(enc.encode(JSON.stringify(Object.keys(t).sort().map(k=>[k,t[k]]))));
 export const log=(lv,m)=>{const safe=redactSecrets(m).value;return db.tx(['log'],o=>o.log.add({t:Date.now(),lv,m:safe.slice(0,300)})).catch(()=>{})};
-export const logs=async n=>(await db.all('log')).slice(-n);
+export const logs=async n=>{const limit=Number.isSafeInteger(n)&&n>0?Math.min(n,1000):0;if(!limit)return[];return(await db.tx(['log'],o=>o.log.tail(limit),'readonly')).reverse()};
 export const projects=()=>db.all('projects');
 // Permite al autodiagnóstico verificar que usa exactamente la misma base seleccionada.
 export const dbName=()=>db.dbName();
@@ -303,6 +303,14 @@ const jsonCopy=(value,label)=>{
  try{return JSON.parse(text)}catch{throw Error(label+' no se puede leer como JSON')}
 };
 const validProjectRecord=p=>!!(p&&typeof p==='object'&&typeof p.id==='string'&&p.id&&typeof p.name==='string'&&p.name.trim()&&p.name.length<=60&&Number.isFinite(p.created)&&Number.isSafeInteger(p.seq)&&p.seq>=0);
+const BACKUP_LESSON_STATES=new Set(['experimental','verified','failed','superseded']);
+const BACKUP_PROPOSAL_STATES=new Set(['proposed','approved-for-preparation','rejected','prepared','applied','validated','failed']);
+const boundedText=(v,max,required=false)=>typeof v==='string'&&v.length<=max&&(!required||Boolean(v.trim()));
+const boundedList=(v,count,max)=>v===undefined||Array.isArray(v)&&v.length<=count&&v.every(x=>boundedText(x,max));
+const validHistory=(v,states)=>v===undefined||Array.isArray(v)&&v.length<=10&&v.every(x=>x&&typeof x==='object'&&!Array.isArray(x)&&Number.isFinite(x.at)&&(x.from===null||states.has(x.from))&&states.has(x.to)&&boundedText(x.note,1000));
+const validProjectLesson=(x,pid)=>!!(x&&typeof x==='object'&&!Array.isArray(x)&&typeof x.id==='string'&&x.id.length>0&&x.id.length<=100&&x.scope==='project'&&x.projectId===pid&&BACKUP_LESSON_STATES.has(x.status)&&boundedText(x.title,120,true)&&(!x.confidence||['low','moderate','high'].includes(x.confidence))&&(!x.author||['raptor','raptor-generated','user','user-reported','imported','unknown'].includes(x.author))&&(!x.verifiedBy||['user','external-tool','raptor','unknown'].includes(x.verifiedBy))&&['summary:600','problem:2000','observations:3000','hypotheses:3000','solution:3000','tests:3000','limitations:2000','verificationReason:500'].every(rule=>{const[k,n]=rule.split(':');return x[k]===undefined||boundedText(x[k],Number(n))})&&(!x.source||typeof x.source==='object'&&boundedText(x.source.type,40)&&boundedText(x.source.ref,300)&&boundedText(x.source.context,500))&&boundedList(x.references,20,300)&&boundedList(x.tags,20,50)&&validHistory(x.history,BACKUP_LESSON_STATES));
+const validProjectProposal=x=>!!(x&&typeof x==='object'&&!Array.isArray(x)&&typeof x.id==='string'&&x.id.length>0&&x.id.length<=100&&typeof x.projectId==='string'&&BACKUP_PROPOSAL_STATES.has(x.status)&&boundedText(x.title,160,true)&&boundedText(x.problem,2000,true)&&boundedText(x.evidence,3000,true)&&boundedText(x.recommendation,3000,true)&&['sourceVersionId:120','cause:2000','alternatives:2000','risks:2000','tests:2000','approvalNote:1000'].every(rule=>{const[k,n]=rule.split(':');return x[k]===undefined||boundedText(x[k],Number(n))})&&boundedList(x.affectedFiles,30,300)&&boundedList(x.observedFacts,8,1000)&&boundedList(x.hypotheses,8,1000)&&boundedList(x.reasoning,8,1000)&&(!x.relatedLessons||Array.isArray(x.relatedLessons)&&x.relatedLessons.length<=5&&x.relatedLessons.every(v=>v&&boundedText(v.id,100,true)&&boundedText(v.title,120,true)))&&(!x.historicalLessons||Array.isArray(x.historicalLessons)&&x.historicalLessons.length<=5&&x.historicalLessons.every(v=>v&&boundedText(v.id,100,true)&&boundedText(v.title,120,true)))&&validHistory(x.history,BACKUP_PROPOSAL_STATES));
+
 const projectBackupSnapshotSet=async(pid,{signal,onPhase}={})=>{
  await backupCheckpoint(signal,onPhase,'reading-project-data');
  const raw=await db.tx(['projects','snaps','blobs','marks','lessons','proposals','meta'],async o=>{
@@ -430,6 +438,7 @@ export async function verifyProjectBackup(input,parsedEntries=null,{signal,onPha
  if(!validProjectRecord(project))throw Error('La ficha del proyecto no es válida.');
  if(!Array.isArray(manifest.snapshots)||manifest.snapshots.length!==project.seq||!Array.isArray(manifest.marks)||!Array.isArray(manifest.lessons)||!Array.isArray(manifest.proposals)||!Array.isArray(manifest.blobs))
   throw Error('La copia no contiene todos los registros esperados.');
+ if(manifest.lessons.length>150||manifest.proposals.length>150)throw Error('La copia supera el límite de memoria de aprendizaje por proyecto (150 registros).');
  if(manifest.blobs.length>LIM.files)throw Error('La copia contiene demasiados archivos únicos.');
  const descriptors=new Map();let total=0;
  for(const item of manifest.blobs){
@@ -467,13 +476,13 @@ export async function verifyProjectBackup(input,parsedEntries=null,{signal,onPha
  }
  const lessonIds=new Set();
  for(const lesson of manifest.lessons){
-  if(!lesson||typeof lesson.id!=='string'||!lesson.id||lesson.scope!=='project'||lesson.projectId!==project.id||lessonIds.has(lesson.id))
+  if(!validProjectLesson(lesson,project.id)||lessonIds.has(lesson.id))
    throw Error('La copia contiene memoria ajena o registros de aprendizaje inválidos.');
   lessonIds.add(lesson.id);
  }
  const proposalIds=new Set();
  for(const proposal of manifest.proposals){
-  if(!proposal||typeof proposal.id!=='string'||!proposal.id||proposal.projectId!==project.id||proposalIds.has(proposal.id))
+  if(!validProjectProposal(proposal)||proposal.projectId!==project.id||proposalIds.has(proposal.id))
    throw Error('La copia contiene propuestas ajenas o registros inválidos.');
   proposalIds.add(proposal.id);
  }
@@ -574,6 +583,10 @@ export async function restoreProjectBackup(input,parsedEntries=null,{allowUpdate
    if(old&&!sameRecord(old,row))throw Error('Una propuesta existente no coincide con la copia. No se modificó nada.');
    if(!old)proposalAdds.push(row);
   }
+  const projectLessonCount=lessons.filter(x=>x?.scope==='project'&&x.projectId===original.id).length;
+  const projectProposalCount=proposals.filter(x=>x?.projectId===original.id).length;
+  if(lessons.length+lessonAdds.length>500||projectLessonCount+lessonAdds.length>150)throw Error('La recuperación superaría el límite global de memoria o el límite por proyecto. No se modificó nada.');
+  if(proposals.length+proposalAdds.length>500||projectProposalCount+proposalAdds.length>150)throw Error('La recuperación superaría el límite global de propuestas o el límite por proyecto. No se modificó nada.');
   for(const [hash,content] of Object.entries(verified.blobs)){
    const old=await o.blobs.get(hash);
    if(old){
