@@ -6,7 +6,8 @@ import { initChat, safyrState } from '../chat-ui.js';
 import { makeDoc, CHAT_IDS } from './helpers/fake-dom.js';
 
 const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-const identityCss = read('safyr-identity.css');\nconst css = identityCss+'\n'+read('raptor.css');
+const identityCss = read('safyr-identity.css');
+const css = identityCss+'\n'+read('raptor.css');
 const flush = () => new Promise(r => setTimeout(r, 0));
 
 // ---------- 1. Los estados corresponden a operaciones reales ----------
@@ -14,7 +15,8 @@ test('safyrState: cada estado sale de la operación pedida, no de un temporizado
   assert.equal(safyrState('intent', 'analyze'), 'analyzing');
   assert.equal(safyrState('intent', 'create'), 'creating');
   for (const id of ['versions', 'files', 'read-file']) assert.equal(safyrState('intent', id), 'reading', id);
-  for (const id of ['help', 'restore', 'unknown']) assert.equal(safyrState('intent', id), 'replying', id);\n  assert.equal(safyrState('intent', 'change'), 'preparing');
+  for (const id of ['help', 'restore', 'unknown']) assert.equal(safyrState('intent', id), 'replying', id);
+  assert.equal(safyrState('intent', 'change'), 'preparing');
   assert.equal(safyrState('action', 'prepare-change'), 'preparing');
   for (const id of ['accept-change', 'accept-creation', 'confirm-restore']) assert.equal(safyrState('action', id), 'processing', id);
   assert.equal(safyrState('action', 'read-file'), 'reading');
