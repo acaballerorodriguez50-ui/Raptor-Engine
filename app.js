@@ -149,7 +149,6 @@ async function openProject(id,fromPop){if(busy)return out('Espera un momento: ha
   if(!fromPop)history.pushState({v:'work',id},'');window.RaptorWorkspace?.reset();show('work');await renderWork()
  }finally{busy=false}}
 async function goHome(){if(busy)return out('Espera un momento: hay otra operación en curso.');if(assistantEditor.hasUnsaved()&&!confirm('Hay cambios sin guardar en el editor. Si vuelves a Mis proyectos, se descartarán. ¿Continuar?'))return;projectAnalysis.clear();pid=null;++seq;out('');history.replaceState(null,'');show('home');await renderHome();await status()}
-$('navProjects').onclick=safe(()=>goHome());
 
 const closeGlobalMenu=()=>{const m=$('globalMenu'),b=$('menuToggle');if(m)m.hidden=true;if(b)b.setAttribute('aria-expanded','false')};
 
