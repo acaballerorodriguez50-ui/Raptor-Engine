@@ -372,22 +372,18 @@ test('interfaz: el historial visible está acotado y el código no usa innerHTML
   }
 });
 
-test('index.html: estructura del chat y menú inferior plegable con cuatro destinos', () => {
+test('index.html: estructura del chat con navegación lateral y sin barra inferior', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  for (const id of CHAT_IDS.filter(id => !['chatProject'].includes(id)).concat(['chatScreen', 'chatProject', 'navChat', 'navSettings'])) assert.ok(html.includes('id="' + id + '"'), id);
+  for (const id of CHAT_IDS.filter(id => !['chatProject'].includes(id)).concat(['chatScreen', 'chatProject', 'chatDrawerOpen', 'chatDrawer', 'chatDrawerClose'])) assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(html, /<main id="home" hidden>/);
-  const navStart = html.indexOf('<nav id="bottomNav"');
-  const navEnd = html.indexOf('</nav>', navStart);
-  const bottom = html.slice(navStart, navEnd);
-  assert.equal((bottom.match(/<button /g) || []).length, 5);
-  assert.match(bottom, /id="bottomNavToggle"/);
-  assert.match(bottom, /id="bottomNavItems"/);
-  assert.match(bottom, /Configuración/);
+  assert.match(html, /class="side-menu-handle"/);
+  assert.match(html, /data-chat-nav="chat"/);
+  for (const target of ['projects', 'work', 'settings', 'logs', 'tools']) assert.ok(html.includes('data-chat-nav="' + target + '"'), target);
+  assert.doesNotMatch(html, /id="bottomNav"/);
+  assert.doesNotMatch(html, /id="menuToggle"/);
   assert.ok(!/<iframe/i.test(html));
-  for (const target of ['projects', 'settings', 'logs', 'tools']) assert.ok(html.includes('data-chat-nav="' + target + '"'), target);
-  // cada botón del panel lateral y del chat tiene manejador en el código
   const ui = readFileSync(new URL('../chat-ui.js', import.meta.url), 'utf8');
-  for (const id of ['chatDrawerOpen', 'chatDrawerClose', 'chatNew', 'chatSend', 'chatWorkspaceClose', 'chatWorkspaceToggle']) assert.match(ui, new RegExp("\\$\\('" + id + "'\\)\\.onclick|" + id.replace('chat', '').toLowerCase() + '|' + id), id);
+  for (const id of ['chatDrawerOpen', 'chatDrawerClose', 'chatNew', 'chatSend', 'chatWorkspaceClose', 'chatWorkspaceToggle']) assert.match(ui, new RegExp("\\\\$\\\\('" + id + "'\\\\)\\\\.onclick|" + id.replace('chat', '').toLowerCase() + '|' + id), id);
 });
 
 // ---------- Fase 1: Cambios seguros dentro del chat y lectura bajo demanda (herramientas reales de app.js) ----------
