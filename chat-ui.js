@@ -160,6 +160,7 @@ export function initChat({ engine, getActiveProject, onNavigate, doc = document 
     else { box.dataset.safyr = 'error'; box.append(el('span', 'chat-state-icon chat-state-error', SAFYR_ICONS.error)); }
     if (result.view?.kind === 'capabilities') {
       // La ayuda forma parte de la conversación central, no de un panel separado al pie del chat.
+      hideWorkspace();
       const caps = result.view.capabilities;
       const details = el('div', 'chat-capabilities');
       details.append(el('p', 'chat-ws-meta', 'Disponible ahora, sin conexión'));
@@ -168,8 +169,11 @@ export function initChat({ engine, getActiveProject, onNavigate, doc = document 
       for (const item of caps.external) details.append(el('p', 'chat-cap chat-cap-off', '✖ ' + item.label + '. ' + item.note));
       box.append(details);
       scrollDown();
-    } else if (result.view) showWorkspace(result.view, inWorkspace ? (result.actions || []) : []);
-    else if (result.status && ['saved', 'saved-unverified', 'saved-reanalysis-failed', 'failed', 'stale', 'restored', 'rejected', 'cancelled', 'other-project', 'no-pending'].includes(result.status)) showWorkspace({ kind: 'result', title: 'Resultado', text: result.text }, []);
+    } else if (result.view) {
+      if (!showWorkspace(result.view, inWorkspace ? (result.actions || []) : [])) hideWorkspace();
+    } else if (result.status && ['saved', 'saved-unverified', 'saved-reanalysis-failed', 'failed', 'stale', 'restored', 'rejected', 'cancelled', 'other-project', 'no-pending'].includes(result.status)) {
+      showWorkspace({ kind: 'result', title: 'Resultado', text: result.text }, []);
+    } else hideWorkspace();
   }
   function setBusy(value) {
     sending = value; sendButton.disabled = value; input.disabled = value;
@@ -191,6 +195,7 @@ export function initChat({ engine, getActiveProject, onNavigate, doc = document 
     const text = input.value.trim();
     if (!text || sending) return;
     input.value = '';
+    hideWorkspace();
     addMessage('user', text);
     await withBusy(() => engine.handle(text), safyrState('intent', classify(text).intent));
   }
