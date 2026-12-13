@@ -577,9 +577,9 @@ test('la ayuda se muestra dentro de la respuesta y una consulta nueva no deja de
   input.value = 'ayuda'; await doc.getElementById('chatSend').onclick(); await flush();
   let message = doc.getElementById('chatLog').lastElementChild;
   assert.ok(message.children.some(child => child.className === 'chat-capabilities'));
-  assert.equal(doc.getElementById('chatWorkspace').hidden, true);
+  assert.equal(doc.getElementById('chatWorkspace'), null, 'la ayuda no crea un panel independiente');
   input.value = 'hola'; await doc.getElementById('chatSend').onclick(); await flush();
   message = doc.getElementById('chatLog').lastElementChild;
-  assert.equal(doc.getElementById('chatWorkspaceToggle').hidden, true);
+  assert.equal(doc.getElementById('chatWorkspaceToggle'), null, 'una respuesta normal no hereda controles anteriores');
   assert.equal(message.children.some(child => child.className === 'chat-capabilities'), false);
 });
