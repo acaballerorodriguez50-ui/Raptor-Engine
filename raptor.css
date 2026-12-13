@@ -341,3 +341,66 @@ body:has(#chatScreen:not([hidden])) .chat-screen::before{opacity:.025}
 @media(prefers-reduced-motion:reduce){
  body:has(#chatScreen:not([hidden])) .chat-log{scroll-behavior:auto}
 }
+
+
+/* Composer Safyr: una superficie única, clara y cómoda para escribir. */
+body:has(#chatScreen:not([hidden])) .chat-composer{
+  position:relative;flex:0 0 auto;display:flex;align-items:flex-end;gap:8px;
+  width:min(100%,860px);margin:0 auto;
+  padding:9px 10px max(10px,env(safe-area-inset-bottom));
+  background:transparent;
+}
+body:has(#chatScreen:not([hidden])) .chat-composer:has(#chatInput:focus){
+  filter:none;
+}
+body:has(#chatScreen:not([hidden])) .chat-composer textarea{
+  display:block;flex:1 1 auto;width:100%;min-width:0;
+  min-height:52px;max-height:min(26dvh,180px);
+  margin:0;padding:15px 17px;
+  resize:none;overflow-y:auto;
+  border:1px solid #3B4B61;border-radius:22px;
+  outline:none;background:#17243A;color:var(--safyr-pearl);
+  box-shadow:0 3px 14px #0003;
+  font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;
+  transition:border-color .15s ease,box-shadow .15s ease;
+}
+body:has(#chatScreen:not([hidden])) .chat-composer textarea::placeholder{
+  color:#9AAABD;opacity:1;
+}
+body:has(#chatScreen:not([hidden])) .chat-composer textarea:focus{
+  border-color:#5689F5;
+  box-shadow:0 0 0 3px #2F6FED24,0 4px 16px #0004;
+}
+body:has(#chatScreen:not([hidden])) .chat-composer .primary{
+  display:grid;place-items:center;flex:0 0 48px;
+  width:48px;min-width:48px;height:48px;min-height:48px;
+  margin:0 0 2px;padding:0;border:1px solid #4B83F1;
+  border-radius:50%;background:linear-gradient(145deg,#4382F5,#2459C8);
+  color:#fff;box-shadow:0 3px 10px #0b1b3e80;
+  font-size:0;line-height:1;
+}
+body:has(#chatScreen:not([hidden])) .chat-composer .primary::after{
+  content:"↑";font-size:25px;font-weight:650;line-height:1;
+}
+body:has(#chatScreen:not([hidden])) .chat-composer .primary:active{
+  transform:scale(.96);filter:brightness(1.08);
+}
+body:has(#chatScreen:not([hidden])) .chat-composer .primary:disabled{
+  opacity:.48;box-shadow:none;
+}
+@media(max-width:480px){
+  body:has(#chatScreen:not([hidden])) .chat-composer{
+    padding-left:12px;padding-right:12px;
+  }
+  body:has(#chatScreen:not([hidden])) .chat-composer textarea{
+    min-height:50px;padding:13px 15px;border-radius:21px;
+  }
+}
+@media(max-height:520px){
+  body:has(#chatScreen:not([hidden])) .chat-composer{padding-top:5px}
+  body:has(#chatScreen:not([hidden])) .chat-composer textarea{max-height:18dvh}
+}
+@media(prefers-reduced-motion:reduce){
+  body:has(#chatScreen:not([hidden])) .chat-composer textarea{transition:none}
+  body:has(#chatScreen:not([hidden])) .chat-composer .primary:active{transform:none}
+}
