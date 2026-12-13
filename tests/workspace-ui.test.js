@@ -166,15 +166,13 @@ test('la cabecera refleja la sección actual y el proyecto abierto',()=>{
   assert.match(app,/label\.textContent=v==='chat'\?'Chat':v==='home'\?'Mis proyectos'/);
 });
 
-test('la navegación inferior es plegable, horizontal y contiene Configuración',()=>{
-  assert.match(html,/id="bottomNavToggle"[^>]*aria-controls="bottomNavItems"/);
-  assert.match(html,/id="bottomNavItems"[^>]*hidden/);
-  assert.match(html,/id="navSettings"/);
-  assert.ok(html.includes('Configuración</span>'));
-  assert.match(app,/bottomNavToggle\.onclick=toggleBottomNav/);
-  assert.match(app,/\$\('navSettings'\)\.onclick/);
-  assert.match(cssFallback,/bottom-nav-items\{display:flex;flex-direction:row/);
-  assert.match(cssFallback,/overflow-x:auto/);
+test('la navegación principal es un panel lateral y no existe barra inferior',()=>{
+  assert.match(html,/class="side-menu-handle"/);
+  assert.match(html,/id="chatDrawer"[^>]*aria-label="Opciones de Raptor"/);
+  for(const target of ['chat','projects','work','logs','tools','settings'])assert.ok(html.includes('data-chat-nav="'+target+'"'));
+  assert.doesNotMatch(html,/id="bottomNav"/);
+  assert.match(cssFallback,/\.side-menu-handle\{position:fixed;left:0/);
+  assert.match(cssFallback,/\.chat-drawer:not\(\[hidden\]\)\{transform:translateX\(0\)\}/);
 });
 test('el menú contextual queda sobre la barra general y se desplaza horizontalmente',()=>{
   assert.match(predatorCss,/overflow-x:auto/);
