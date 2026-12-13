@@ -376,7 +376,9 @@ test('index.html: estructura del chat y menú inferior plegable con cuatro desti
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   for (const id of CHAT_IDS.filter(id => !['chatProject'].includes(id)).concat(['chatScreen', 'chatProject', 'navChat', 'navSettings'])) assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(html, /<main id="home" hidden>/);
-  const bottom = [...html.matchAll(/<nav id="bottomNav"[\\s\\S]*?<\\/nav>/g)][0][0];
+  const navStart = html.indexOf('<nav id="bottomNav"');
+  const navEnd = html.indexOf('</nav>', navStart);
+  const bottom = html.slice(navStart, navEnd);
   assert.equal((bottom.match(/<button /g) || []).length, 5);
   assert.match(bottom, /id="bottomNavToggle"/);
   assert.match(bottom, /id="bottomNavItems"/);
