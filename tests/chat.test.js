@@ -533,3 +533,53 @@ test('interfaz: rechazar un cambio propuesto no guarda y los errores de preparac
   assert.equal(tools.calls.some(c => c[0] === 'acceptChange'), false);
   assert.match($('chatWorkspaceBody').textContent, /Cambio descartado/);
 });
+
+
+test('todas las respuestas estructuradas se integran en su propio mensaje, no en un panel separado', async () => {
+  const views = [
+    { kind: 'analysis', title: 'Análisis', versionNumber: 1, fileCount: 0, totalBytes: 0, issues: [], limitations: [] },
+    { kind: 'files', title: 'Archivos', files: [], total: 0 },
+    { kind: 'file', title: 'Archivo', text: 'contenido' },
+    { kind: 'versions', title: 'Versiones', versions: [] },
+    { kind: 'restore', title: 'Restauración', n: 1, msg: 'copia', ts: 0, headN: 1 },
+    { kind: 'change-form', title: 'Cambiar', projectName: 'Turbo', versionNumber: 1, files: [], filesTotal: 0, selected: '' },
+    { kind: 'change', title: 'Propuesta', path: 'a.js', baseVersionNumber: 1, oldBytes: 1, newBytes: 1, diff: [], diffComplete: true, diffTotal: 0 },
+    { kind: 'proposal', title: 'Crear', templateName: 'HTML', path: 'index.html', bytes: 1, baseVersionNumber: 1, text: '<html></html>' },
+    { kind: 'projects', title: 'Proyectos', projects: [], activeId: null },
+    { kind: 'result', title: 'Resultado', text: 'Operación terminada' }
+  ];
+  let index = 0;
+  const doc = makeDoc(CHAT_IDS);
+  initChat({
+    engine: { handle: async () => ({ text: 'Respuesta ' + views[index].kind, view: views[index++] }), perform: async () => ({ text: 'ok' }), capabilities: () => ({ local: [], external: [] }) },
+    getActiveProject: async () => null, onNavigate() {}, doc
+  });
+  for (const view of views) {
+    const input = doc.getElementById('chatInput'); input.value = 'consulta';
+    await doc.getElementById('chatSend').onclick(); await flush();
+    const message = doc.getElementById('chatLog').lastElementChild;
+    assert.match(message.className, /chat-assistant/);
+    assert.equal(doc.getElementById('chatWorkspace').parent, message, view.kind + ' debe vivir dentro de su respuesta');
+    assert.equal(doc.getElementById('chatWorkspaceToggle').parent, message, view.kind + ' debe tener su control dentro de la respuesta');
+    assert.match(message.textContent, new RegExp('Respuesta ' + view.kind));
+  }
+});
+
+test('la ayuda se muestra dentro de la respuesta y una consulta nueva no deja detalles anteriores superpuestos', async () => {
+  let index = 0;
+  const results = [
+    { text: 'Ayuda de Raptor', view: { kind: 'capabilities', capabilities: { local: [{ label: 'Análisis', example: 'analiza' }], external: [{ label: 'IA externa', note: 'No disponible' }] } } },
+    { text: 'Respuesta normal sin panel' }
+  ];
+  const doc = makeDoc(CHAT_IDS);
+  initChat({ engine: { handle: async () => results[index++], perform: async () => ({ text: 'ok' }), capabilities: () => ({ local: [], external: [] }) }, getActiveProject: async () => null, onNavigate() {}, doc });
+  const input = doc.getElementById('chatInput');
+  input.value = 'ayuda'; await doc.getElementById('chatSend').onclick(); await flush();
+  let message = doc.getElementById('chatLog').lastElementChild;
+  assert.ok(message.children.some(child => child.className === 'chat-capabilities'));
+  assert.equal(doc.getElementById('chatWorkspace').hidden, true);
+  input.value = 'hola'; await doc.getElementById('chatSend').onclick(); await flush();
+  message = doc.getElementById('chatLog').lastElementChild;
+  assert.equal(doc.getElementById('chatWorkspaceToggle').hidden, true);
+  assert.equal(message.children.some(child => child.className === 'chat-capabilities'), false);
+});
