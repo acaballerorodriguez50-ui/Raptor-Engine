@@ -378,7 +378,7 @@ test('index.html: estructura del chat con navegación lateral y sin barra inferi
   assert.match(html, /<main id="home" hidden>/);
   assert.match(html, /class="side-menu-handle"/);
   assert.match(html, /data-chat-nav="chat"/);
-  for (const target of ['projects', 'work', 'settings', 'logs', 'tools']) assert.ok(html.includes('data-chat-nav="' + target + '"'), target);
+  for (const target of ['projects', 'work', 'history', 'settings', 'logs', 'tools']) assert.ok(html.includes('data-chat-nav="' + target + '"'), target);
   assert.doesNotMatch(html, /id="bottomNav"/);
   assert.doesNotMatch(html, /id="menuToggle"/);
   assert.ok(!/<iframe/i.test(html));
