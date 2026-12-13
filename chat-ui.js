@@ -140,7 +140,17 @@ export function initChat({ engine, getActiveProject, onNavigate, doc = document 
     const box = addMessage('assistant', result.text, { error: result.error, actions: inWorkspace ? [] : result.actions });
     // Completado: un destello único (la animación se reproduce una sola vez al crearse el mensaje); los errores no lo reciben.
     if (!result.error) box.className += ' chat-done';
-    if (result.view) showWorkspace(result.view, inWorkspace ? (result.actions || []) : []);
+    if (result.view?.kind === 'capabilities') {
+      // La ayuda forma parte de la conversación central, no de un panel separado al pie del chat.
+      const caps = result.view.capabilities;
+      const details = el('div', 'chat-capabilities');
+      details.append(el('p', 'chat-ws-meta', 'Disponible ahora, sin conexión'));
+      for (const item of caps.local) details.append(el('p', 'chat-cap', '✔ ' + item.label + ' — ejemplo: «' + item.example + '»'));
+      details.append(el('p', 'chat-ws-meta', 'Todavía no disponible'));
+      for (const item of caps.external) details.append(el('p', 'chat-cap chat-cap-off', '✖ ' + item.label + '. ' + item.note));
+      box.append(details);
+      scrollDown();
+    } else if (result.view) showWorkspace(result.view, inWorkspace ? (result.actions || []) : []);
     else if (result.status && ['saved', 'saved-unverified', 'saved-reanalysis-failed', 'failed', 'stale', 'restored', 'rejected', 'cancelled', 'other-project', 'no-pending'].includes(result.status)) showWorkspace({ kind: 'result', title: 'Resultado', text: result.text }, []);
   }
   function setBusy(value) {
