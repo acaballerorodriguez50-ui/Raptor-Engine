@@ -21,7 +21,8 @@ document.addEventListener('raptor-editor-saved',event=>{if(event.detail?.project
 function hasUnsavedDraft(){
  if(pendingPatch||forgeFlow.hasPending()||assistantEditor.hasUnsaved())return true;
  return [...document.querySelectorAll('input,textarea,select')].some(control=>{
-  if(control.id==='assistantCode'||control.id==='chatInput')return false;
+  if(control.id==='assistantCode')return false;
+  if(control.id==='chatInput')return Boolean(control.value.trim());
   const type=(control.type||'').toLowerCase();
   if(control.name==='backupVersionTarget')return false;
   if(['button','submit','reset'].includes(type))return false;
