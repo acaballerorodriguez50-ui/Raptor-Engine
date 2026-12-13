@@ -404,3 +404,140 @@ body:has(#chatScreen:not([hidden])) .chat-composer .primary:disabled{
   body:has(#chatScreen:not([hidden])) .chat-composer textarea{transition:none}
   body:has(#chatScreen:not([hidden])) .chat-composer .primary:active{transform:none}
 }
+
+
+/* Chat Safyr — composición conversacional refinada.
+   Una sola columna de lectura, barra superior mínima y compositor integrado. */
+body:has(#chatScreen:not([hidden])) #chatScreen{
+  display:flex;flex-direction:column;align-items:stretch;
+  background:var(--safyr-night);
+}
+body:has(#chatScreen:not([hidden])) .chat-top{
+  display:flex!important;position:absolute;z-index:4;top:0;left:0;right:0;
+  min-height:58px;margin:0;padding:max(8px,env(safe-area-inset-top)) 16px 8px 64px;
+  align-items:center;justify-content:space-between;gap:12px;
+  border:0;background:linear-gradient(180deg,var(--safyr-night) 72%,transparent);
+  pointer-events:none;
+}
+body:has(#chatScreen:not([hidden])) .chat-top>*{pointer-events:auto}
+body:has(#chatScreen:not([hidden])) .chat-project{
+  flex:0 1 auto;max-width:min(70vw,520px);overflow:hidden;text-overflow:ellipsis;
+  color:var(--safyr-pearl);font-size:15px;font-weight:650;letter-spacing:.01em;
+}
+body:has(#chatScreen:not([hidden])) .chat-project::before{
+  content:"Raptor";display:inline-block;margin-right:9px;color:var(--safyr-pearl);
+  font-weight:750;
+}
+body:has(#chatScreen:not([hidden])) .chat-log{
+  flex:1 1 auto;width:100%;max-width:820px;min-height:0;
+  margin:0 auto;padding:76px clamp(16px,4vw,28px) 28px;
+  gap:28px;overflow-x:hidden;scroll-padding-top:76px;
+  scrollbar-width:thin;scrollbar-color:var(--safyr-titanium-line) transparent;
+}
+body:has(#chatScreen:not([hidden])) .chat-msg{
+  font-size:16px;line-height:1.72;overflow-wrap:anywhere;
+}
+body:has(#chatScreen:not([hidden])) .chat-user{
+  align-self:flex-end;max-width:min(82%,650px);
+  padding:11px 17px;border:1px solid #30466f;border-radius:22px;
+  background:#1b2b49;color:var(--safyr-pearl);
+  box-shadow:none;
+}
+body:has(#chatScreen:not([hidden])) .chat-assistant{
+  align-self:stretch;max-width:100%;padding:2px 2px 2px 46px;
+  border:0;border-radius:0;background:transparent;
+}
+body:has(#chatScreen:not([hidden])) .chat-assistant::before{
+  left:0;top:5px;width:30px;height:30px;border:1px solid #53647d66;
+  border-radius:50%;box-shadow:none;opacity:.9;
+}
+body:has(#chatScreen:not([hidden])) .chat-assistant p,
+body:has(#chatScreen:not([hidden])) .chat-user p{white-space:pre-wrap}
+body:has(#chatScreen:not([hidden])) .chat-assistant.chat-error{
+  padding:10px 12px 10px 48px;border:1px solid #7b3c4b;
+  border-radius:12px;background:#261923;
+}
+body:has(#chatScreen:not([hidden])) .chat-assistant.chat-error::before{left:9px;top:10px}
+body:has(#chatScreen:not([hidden])) .chat-composer{
+  position:relative;z-index:3;flex:0 0 auto;
+  display:flex;align-items:flex-end;gap:8px;
+  width:min(100% - 28px,820px);max-width:820px;
+  margin:0 auto max(10px,env(safe-area-inset-bottom));
+  padding:8px 9px 8px 17px;
+  border:1px solid #46556d;border-radius:28px;
+  background:#17243A;box-shadow:0 8px 28px #0005;
+  transition:border-color .15s ease,box-shadow .15s ease;
+}
+body:has(#chatScreen:not([hidden])) .chat-composer:focus-within{
+  border-color:var(--safyr-sapphire-hi);
+  box-shadow:0 0 0 3px #2f6fed22,0 8px 28px #0005;
+}
+body:has(#chatScreen:not([hidden])) .chat-composer textarea{
+  flex:1 1 auto;width:100%;min-width:0;min-height:42px;max-height:26dvh;
+  margin:0;padding:11px 2px 9px;resize:none;overflow-y:auto;
+  border:0;border-radius:0;outline:0;background:transparent;
+  color:var(--safyr-pearl);box-shadow:none;font-size:16px;line-height:1.5;
+}
+body:has(#chatScreen:not([hidden])) .chat-composer textarea:focus{
+  border:0;outline:0;box-shadow:none;
+}
+body:has(#chatScreen:not([hidden])) .chat-composer textarea::placeholder{color:#9eacbf}
+body:has(#chatScreen:not([hidden])) .chat-composer .primary{
+  flex:0 0 40px;width:40px;min-width:40px;height:40px;min-height:40px;
+  margin:0 0 1px;padding:0;border:0;border-radius:50%;
+  background:var(--safyr-sapphire);color:#fff;box-shadow:none;
+}
+body:has(#chatScreen:not([hidden])) .chat-composer .primary::after{
+  content:"↑";font-size:23px;font-weight:700;line-height:1;
+}
+body:has(#chatScreen:not([hidden])) .chat-composer .primary:disabled{
+  background:#52627a;opacity:.55;
+}
+body:has(#chatScreen:not([hidden])) .chat-workspace{
+  width:min(calc(100% - 28px),820px);max-width:820px;
+  margin:0 auto 10px;border:1px solid var(--safyr-titanium-line);
+  border-radius:16px;background:#111b2b;box-shadow:0 8px 28px #0005;
+}
+body:has(#chatScreen:not([hidden])) .chat-workspace[hidden]{display:none!important}
+body:has(#chatScreen:not([hidden])) .chat-actions{gap:8px}
+body:has(#chatScreen:not([hidden])) .chat-actions button{
+  min-height:40px;border-radius:20px;padding:7px 14px;
+}
+body:has(#chatScreen:not([hidden])) .chat-drawer{
+  width:min(86vw,320px);border-right:1px solid #52627a;
+  background:#111b2b;box-shadow:18px 0 52px #0009;
+}
+body:has(#chatScreen:not([hidden])) .chat-drawer-nav button{
+  min-height:46px;border-radius:12px;font-weight:550;
+}
+body:has(#chatScreen:not([hidden])) .side-menu-handle{
+  top:max(9px,env(safe-area-inset-top));left:10px;
+  width:40px;height:40px;border:0;border-radius:12px;
+  background:transparent;box-shadow:none;color:var(--safyr-silver);
+}
+body:has(#chatScreen:not([hidden])) .side-menu-handle:active,
+body:has(#chatScreen:not([hidden])) .side-menu-handle:focus-visible{
+  background:var(--safyr-raised);
+}
+body:has(#chatScreen:not([hidden])) .chat-screen::before{display:none}
+@media(max-width:480px){
+  body:has(#chatScreen:not([hidden])) .chat-top{padding-right:12px}
+  body:has(#chatScreen:not([hidden])) .chat-log{
+    padding:70px 17px 20px;gap:24px;
+  }
+  body:has(#chatScreen:not([hidden])) .chat-user{max-width:88%;padding:10px 15px}
+  body:has(#chatScreen:not([hidden])) .chat-assistant{padding-left:40px}
+  body:has(#chatScreen:not([hidden])) .chat-assistant::before{width:27px;height:27px}
+  body:has(#chatScreen:not([hidden])) .chat-composer{
+    width:calc(100% - 20px);margin-bottom:max(8px,env(safe-area-inset-bottom));
+    padding:7px 8px 7px 14px;
+  }
+}
+@media(max-height:520px){
+  body:has(#chatScreen:not([hidden])) .chat-top{min-height:48px}
+  body:has(#chatScreen:not([hidden])) .chat-log{padding-top:58px;gap:16px}
+  body:has(#chatScreen:not([hidden])) .chat-composer{margin-bottom:4px}
+}
+@media(prefers-reduced-motion:reduce){
+  body:has(#chatScreen:not([hidden])) .chat-composer{transition:none}
+}
