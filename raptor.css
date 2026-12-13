@@ -552,6 +552,7 @@ body:has(#chatScreen:not([hidden])) .chat-screen::before{display:none}
 .chat-wait[data-safyr="replying"] .chat-state-icon{animation:safyr-writing .9s ease-in-out infinite alternate}
 .chat-wait[data-safyr="processing"] .chat-state-icon{animation:safyr-process 3.2s linear infinite}
 .chat-wait[data-safyr="preparing"] .chat-state-icon{animation:safyr-prepare 1.4s ease-in-out infinite}
+.chat-wait[data-safyr="creating"] .chat-state-icon{animation:safyr-prepare 1.4s ease-in-out infinite}
 .chat-wait[data-safyr="reading"] .chat-state-icon{animation:safyr-reading 1.2s ease-in-out infinite}
 .chat-wait[data-safyr="switching"] .chat-state-icon{animation:safyr-switch .9s ease-in-out infinite alternate}
 .chat-state-complete{border-color:rgba(95,190,150,.35);color:#82d5ad;animation:safyr-complete .35s ease-out both}
