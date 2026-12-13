@@ -30,7 +30,7 @@ function setup(handle) {
   initChat({ engine: { handle, perform: handle, capabilities: () => ({ local: [], external: [] }) }, getActiveProject: async () => null, onNavigate() {}, doc });
   const log = doc.getElementById('chatLog'), input = doc.getElementById('chatInput');
   const send = async text => { input.value = text; const p = doc.getElementById('chatSend').onclick(); await flush(); return p; };
-  return { log, send, input };
+  return { log, send, input, workspace: doc.getElementById('chatWorkspace') };
 }
 const waiting = log => log.children.filter(c => /\bchat-wait\b/.test(c.className));
 
@@ -46,6 +46,23 @@ test('mientras se analiza hay UN mensaje de espera con estado «analyzing» y et
   assert.equal(waiting(log).length, 0, 'no queda ningún indicador de actividad');
   assert.equal(log.getAttribute('aria-busy'), 'false');
   const last = log.lastElementChild; assert.match(last.textContent, /Análisis listo/); assert.match(last.className, /\bchat-done\b/);
+});
+
+test('una respuesta normal como ayuda oculta el espacio de trabajo anterior', async () => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const { log, send, workspace } = setup(async text => {
+    if (text === 'analiza el proyecto') return { text: 'Informe listo.', view: { kind: 'analysis', versionNumber: 1, fileCount: 0, totalBytes: 0, issues: [], limitations: [] } };
+    await gate;
+    return { text: 'Esta es la ayuda de Raptor.' };
+  });
+  await send('analiza el proyecto'); await flush(); await flush();
+  assert.equal(workspace.hidden, false, 'el informe debe abrir el espacio de trabajo');
+  await send('ayuda');
+  assert.equal(workspace.hidden, true, 'al enviar una pregunta normal debe ocultarse inmediatamente el panel anterior');
+  release(); await flush(); await flush();
+  assert.equal(workspace.hidden, true, 'la respuesta de ayuda no debe volver a mostrar el panel');
+  assert.match(log.lastElementChild.textContent, /Esta es la ayuda de Raptor/);
 });
 
 test('la consulta de versiones indica lectura y la creación indica preparación de propuesta', async () => {
@@ -141,7 +158,7 @@ test('el emblema del chat conserva la silueta oficial: baldosa completa, sin rec
 });
 
 test('cada estado de actividad tiene una animación propia y no duplica pseudoindicadores', () => {
-  for (const [state, animation] of [['analyzing','safyr-analyze'],['replying','safyr-writing'],['processing','safyr-process'],['preparing','safyr-prepare'],['reading','safyr-reading'],['switching','safyr-switch']]) {
+  for (const [state, animation] of [['analyzing','safyr-analyze'],['replying','safyr-writing'],['processing','safyr-process'],['preparing','safyr-prepare'],['creating','safyr-prepare'],['reading','safyr-reading'],['switching','safyr-switch']]) {
     assert.match(css, new RegExp('\\.chat-wait\\[data-safyr="' + state + '"\\] \\.chat-state-icon\\{animation:' + animation));
   }
   assert.doesNotMatch(css, /\.chat-wait\[data-safyr="(?:analyzing|replying|processing)"\]::after/);
