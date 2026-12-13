@@ -4,12 +4,25 @@ import { MAX_FRAGMENT } from './change-flow.js';
 import { classify } from './chat-engine.js';
 const MAX_MESSAGES = 60, MAX_ISSUES_SHOWN = 100, MAX_FILE_CHARS = 20000;
 // Estados visuales de Safyr. Solo existen mientras se espera una operación real del motor; el CSS los dibuja con data-safyr.
-const SAFYR_LABELS = { replying: 'Safyr está preparando su respuesta…', analyzing: 'Safyr está analizando el proyecto…', processing: 'Safyr está realizando la tarea…' };
+const SAFYR_LABELS = { replying: 'Safyr está escribiendo una respuesta…', analyzing: 'Safyr está analizando el proyecto…', processing: 'Safyr está ejecutando una tarea…', preparing: 'Safyr está preparando un cambio…', reading: 'Safyr está consultando los datos…', switching: 'Safyr está cambiando de proyecto…', error: 'Safyr no pudo completar la operación.' };
+const SAFYR_ICONS = { replying: '✎', analyzing: '⌕', processing: '⚙', preparing: '✧', reading: '▤', switching: '⇄', error: '!' };
 const PROCESSING_ACTIONS = new Set(['prepare-change', 'accept-change', 'accept-creation', 'confirm-restore']);
-// Qué hace Raptor de verdad según lo que se pidió: análisis estático, tarea que prepara o guarda, o una simple consulta.
+const READING_ACTIONS = new Set(['read-file']);
+// Cada indicador corresponde a una operación real reconocida por el motor, no a una animación decorativa.
 export function safyrState(kind, id) {
-  if (kind === 'action') return PROCESSING_ACTIONS.has(id) ? 'processing' : 'replying';
-  return id === 'analyze' ? 'analyzing' : id === 'create' ? 'processing' : 'replying';
+  if (kind === 'action') {
+    if (PROCESSING_ACTIONS.has(id)) return id === 'prepare-change' ? 'preparing' : 'processing';
+    if (READING_ACTIONS.has(id)) return 'reading';
+    if (id === 'open-project') return 'switching';
+    if (id === 'prepare-restore') return 'preparing';
+    return 'replying';
+  }
+  if (id === 'analyze') return 'analyzing';
+  if (id === 'create') return 'processing';
+  if (id === 'change') return 'preparing';
+  if (['read-file', 'files', 'versions', 'projects'].includes(id)) return 'reading';
+  if (id === 'open-project') return 'switching';
+  return 'replying';
 }
 
 export function initChat({ engine, getActiveProject, onNavigate, doc = document } = {}) {
@@ -24,8 +37,12 @@ export function initChat({ engine, getActiveProject, onNavigate, doc = document 
   const scrollDown = () => { log.lastElementChild?.scrollIntoView({ block: 'end' }); };
   function addMessage(role, text, extra = {}) {
     const box = el('div', 'chat-msg chat-' + role + (extra.error ? ' chat-error' : '') + (extra.state ? ' chat-wait' : ''));
-    if (extra.state) box.dataset.safyr = extra.state;
-    box.append(el('p', '', text));
+    if (extra.state) {
+      box.dataset.safyr = extra.state;
+      box.setAttribute('role', 'status');
+      box.append(el('span', 'chat-state-icon', SAFYR_ICONS[extra.state] || '…'));
+    }
+    box.append(el('p', extra.state ? 'chat-state-label' : '', text));
     if (extra.actions?.length) box.append(actionRow(extra.actions));
     log.append(box);
     while (log.children.length > MAX_MESSAGES) log.firstElementChild.remove();
@@ -139,7 +156,8 @@ export function initChat({ engine, getActiveProject, onNavigate, doc = document 
     const inWorkspace = result.view && WORKSPACE_ACTIONS.has(result.view.kind);
     const box = addMessage('assistant', result.text, { error: result.error, actions: inWorkspace ? [] : result.actions });
     // Completado: un destello único (la animación se reproduce una sola vez al crearse el mensaje); los errores no lo reciben.
-    if (!result.error) box.className += ' chat-done';
+    if (!result.error) { box.className += ' chat-done'; box.dataset.safyr = 'completed'; box.prepend(el('span', 'chat-state-icon chat-state-complete', '✓')); }
+    else { box.dataset.safyr = 'error'; box.prepend(el('span', 'chat-state-icon chat-state-error', SAFYR_ICONS.error)); }
     if (result.view?.kind === 'capabilities') {
       // La ayuda forma parte de la conversación central, no de un panel separado al pie del chat.
       const caps = result.view.capabilities;
@@ -162,7 +180,7 @@ export function initChat({ engine, getActiveProject, onNavigate, doc = document 
     setBusy(true);
     const wait = addMessage('assistant', SAFYR_LABELS[state] || SAFYR_LABELS.replying, { state });
     try { const result = await work(); wait.remove(); present(result); await refreshProject(); }
-    catch (error) { wait.remove(); addMessage('assistant', 'No se pudo completar: ' + (error?.message || 'error inesperado'), { error: true }); }
+    catch (error) { wait.remove(); const failed = addMessage('assistant', 'No se pudo completar: ' + (error?.message || 'error inesperado'), { error: true, state: 'error' }); failed.dataset.safyr = 'error'; }
     finally { setBusy(false); input.focus?.(); }
   }
   async function runAction(action, echo = false) {
