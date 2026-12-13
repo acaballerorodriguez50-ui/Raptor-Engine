@@ -39,13 +39,14 @@ test('inspectFiles verifica blobs uno a uno y devuelve metadatos sin retener el 
 
 test('readMany consulta y verifica únicamente los archivos seleccionados',async()=>{
  const project=await newProject('Contexto acotado');
- const files={'src/a.js':enc.encode('A'),'src/b.js':enc.encode('B'),'private/large.js':enc.encode('C'.repeat(20000))};
+ const files={'src/a.js':enc.encode('A'),'src/b.js':enc.encode('B'),'src/copy.js':enc.encode('A'),'private/large.js':enc.encode('C'.repeat(20000))};
  const saved=await commit(project.id,files,'base','dev',project.id+':0');
  const selected=await readMany(saved.id,['src/b.js','src/a.js','src/b.js']);
  assert.deepEqual(Object.keys(selected),['src/b.js','src/a.js']);
  assert.equal(new TextDecoder().decode(selected['src/a.js']),'A');
  assert.equal(new TextDecoder().decode(selected['src/b.js']),'B');
  await assert.rejects(readMany(saved.id,['private/missing.js']),/no existe/i);
+ await assert.rejects(readMany(saved.id,['src/a.js','src/copy.js'],{maxBytesPerFile:1,maxTotalBytes:1}),/superan el límite/i,'los blobs compartidos cuentan por cada copia de salida');
 });
 
 test('mergeFiles compara bytes directamente y conserva los cambios exactos',async()=>{
