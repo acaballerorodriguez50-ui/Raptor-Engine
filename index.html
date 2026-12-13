@@ -23,14 +23,8 @@
 <main id="chatScreen" class="chat-screen">
  <div class="chat-top">
   <span id="chatProject" class="chat-project">Sin proyecto activo</span>
-  <button id="chatWorkspaceToggle" class="sm" type="button" aria-expanded="false" aria-controls="chatWorkspace" hidden>Espacio de trabajo</button>
  </div>
  <section id="chatLog" class="chat-log" role="log" aria-live="polite" aria-label="Conversación con Raptor"></section>
- <section id="chatWorkspace" class="chat-workspace" aria-label="Espacio de trabajo" hidden>
-  <div class="chat-ws-head"><h2 id="chatWorkspaceTitle">Espacio de trabajo</h2><button id="chatWorkspaceClose" class="sm" type="button">Ocultar</button></div>
-  <div id="chatWorkspaceBody" class="chat-ws-body"></div>
-  <div id="chatWorkspaceActions" class="chat-ws-actions"></div>
- </section>
  <div class="chat-composer">
   <label for="chatInput" class="chat-sr">Mensaje para Raptor</label>
   <textarea id="chatInput" rows="2" maxlength="1000" placeholder="Escribe aquí. Por ejemplo: analiza el proyecto" autocomplete="off" enterkeyhint="send"></textarea>
