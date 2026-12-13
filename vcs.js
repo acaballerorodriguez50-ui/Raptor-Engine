@@ -12,6 +12,43 @@ export const dbName=()=>db.dbName();
 export const dbInstance=()=>db.instanceId();
 export async function newProject(name){name=String(name||'').trim().slice(0,60);if(!name)throw Error('Nombre vacío');const p={id:crypto.randomUUID(),name,created:Date.now(),seq:0};await db.tx(['projects'],o=>o.projects.put(p));await log('info','proyecto: '+name);return p}
 export const snaps=async pid=>(await db.tx(['snaps'],o=>o.snaps.byP(pid),'readonly')).sort((a,b)=>(Number.isSafeInteger(a?.n)?a.n:Number.MAX_SAFE_INTEGER)-(Number.isSafeInteger(b?.n)?b.n:Number.MAX_SAFE_INTEGER));
+export async function workspaceHead(pid){
+ const project=await db.get('projects',pid);
+ if(!project||project.id!==pid)throw Error('El proyecto ya no existe en Raptor.');
+ let snapshot=Number.isSafeInteger(project.seq)&&project.seq>0?await db.get('snaps',pid+':'+project.seq):null;
+ if(!snapshot&&(!Number.isSafeInteger(project.seq)||project.seq===0)){
+  const history=await db.tx(['snaps'],o=>o.snaps.byP(pid),'readonly');
+  history.sort((a,b)=>(Number.isSafeInteger(a?.n)?a.n:0)-(Number.isSafeInteger(b?.n)?b.n:0));
+  snapshot=history[history.length-1]||null;
+ }
+ if(!snapshot)throw Error('El proyecto todavía no tiene una versión guardada o su contador no coincide con el historial.');
+ const check=await inspectSnapshot(snapshot,pid,false);
+ if(!check.ok)throw Error('La última versión del proyecto no supera la verificación de integridad.');
+ return{project:{id:project.id,name:project.name,created:project.created,seq:project.seq},snapshot};
+}
+// Inventario ligero: verifica cada blob de uno en uno y conserva solo metadatos, no el contenido completo del proyecto.
+export async function inspectFiles(sid){
+ const{tree,names}=await checkedTree(sid),out=[],decoder=new TextDecoder('utf-8',{fatal:true});
+ for(const path of names){
+  const raw=await db.get('blobs',tree[path]);
+  if(!raw)throw Error('Falta contenido: '+path);
+  const bytes=raw instanceof Uint8Array?raw:new Uint8Array(raw);
+  if(await sha(bytes)!==tree[path])throw Error('Archivo dañado: '+path);
+  const binary=bytes.subarray(0,Math.min(bytes.length,4096)).some(value=>value===0);
+  let validUtf8=false;if(!binary){try{decoder.decode(bytes);validUtf8=true}catch{}}
+  out.push({path,size:bytes.length,binary,validUtf8});
+ }
+ return out;
+}
+// Lee varios archivos seleccionados validando el árbol una sola vez y consultando solo los blobs pedidos.
+export async function readMany(sid,paths){
+ if(!Array.isArray(paths)||!paths.length)throw Error('Selecciona al menos un archivo.');
+ const{tree}=await checkedTree(sid),unique=[...new Set(paths)],hashes=new Set();
+ for(const path of unique){if(typeof path!=='string'||!own(tree,path))throw Error('El archivo no existe en esa versión: '+String(path).slice(0,100));hashes.add(tree[path])}
+ const blobs=await db.tx(['blobs'],async o=>{const out=nul();for(const hash of hashes)out[hash]=await o.blobs.get(hash);return out},'readonly'),verified=nul();
+ for(const hash of hashes){const raw=blobs[hash];if(!raw)throw Error('Falta contenido de uno de los archivos seleccionados.');const bytes=new Uint8Array(raw);if(await sha(bytes)!==hash)throw Error('Archivo dañado en el contexto seleccionado.');verified[hash]=bytes}
+ const files=nul();for(const path of unique)files[path]=verified[tree[path]].slice();return files;
+}
 export async function inspectSnapshot(s,pid,allowLegacy=false){
  if(!s||typeof s!=='object'||s.pid!==pid||typeof pid!=='string'||!pid||!Number.isSafeInteger(s.n)||s.n<1||s.id!==pid+':'+s.n)return{ok:false,files:0,th:null};
  if(!own(s,'tree'))return allowLegacy?{ok:true,files:0,th:null,legacy:true}:{ok:false,files:0,th:null};
@@ -126,9 +163,7 @@ export async function read(sid){const{tree}=await checkedTree(sid);
 // Lista las rutas de una versión sin cargar el contenido de ningún archivo (la lista sale del árbol validado).
 export async function readPaths(sid){const{names}=await checkedTree(sid);return names.slice()}
 // Lee y verifica UN solo archivo de una versión: solo se carga el blob pedido, no el proyecto completo.
-export async function readOne(sid,path){const{tree}=await checkedTree(sid);if(typeof path!=='string'||!own(tree,path))throw Error('El archivo no existe en esa versión: '+String(path).slice(0,100));
- const h=tree[path],raw=await db.tx(['blobs'],o=>o.blobs.get(h),'readonly');if(!raw)throw Error('Falta contenido: '+path);
- const b=new Uint8Array(raw);if(await sha(b)!==h)throw Error('Archivo dañado: '+path);return b}
+export async function readOne(sid,path){const files=await readMany(sid,[path]);return files[path]}
 export const kindOf=async s=>(await db.get('marks',s.id))?.kind||s.kind;
 export async function markStable(sid){await read(sid);await db.tx(['marks'],async o=>{if(!await o.marks.get(sid))await o.marks.add({id:sid,kind:'stable',ts:Date.now()})});await log('info','estable '+sid)}
 export function diff(a,b){const A=a.tree,B=b.tree;return{added:Object.keys(B).filter(p=>!own(A,p)),removed:Object.keys(A).filter(p=>!own(B,p)),modified:Object.keys(B).filter(p=>own(A,p)&&A[p]!==B[p])}}
@@ -689,12 +724,13 @@ export async function confirmAnyBackup(pid,input){
 
 // Combina archivos nuevos con los de la última versión sin sobrescrituras silenciosas: rechaza repetidos y colisiones de mayúsculas/minúsculas;
 // informa de qué se añade, qué se reemplaza y qué no cambia. inc = [[nombre, Uint8Array], …]
+const sameBytes=(a,b)=>a instanceof Uint8Array&&b instanceof Uint8Array&&a.length===b.length&&a.every((value,index)=>value===b[index]);
 export async function mergeFiles(base,inc){const files=nul(),idx=new Map(),seen=new Map(),added=[],replaced=[],unchanged=[];
  for(const p in base){files[p]=base[p];idx.set(keyOf(p),p)}
  for(const[name,b]of inc){checkPath(name);if(!(b instanceof Uint8Array))throw Error('Contenido no válido: '+name);const k=keyOf(name);
   if(seen.has(k))throw Error(`Nombre repetido en la selección: «${seen.get(k)}» y «${name}»`);seen.set(k,name);
   const ex=idx.get(k);if(ex!==undefined&&ex!==name)throw Error(`«${name}» solo se diferencia en mayúsculas/minúsculas de «${ex}», que ya está en el proyecto. Renombra uno de los dos.`);
-  if(ex===undefined)added.push(name);else if(await sha(files[ex])===await sha(b)){unchanged.push(name);continue}else replaced.push(name);
+  if(ex===undefined)added.push(name);else if(sameBytes(files[ex],b)){unchanged.push(name);continue}else replaced.push(name);
   files[name]=b}
  return{files,added,replaced,unchanged}}
 // Importación externa: proyecto, blobs y primera versión se confirman en UNA transacción.
