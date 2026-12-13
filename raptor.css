@@ -283,3 +283,61 @@ body:has(#chatScreen:not([hidden])) .chat-log{flex:1 1 0;min-height:0}
  .chat-composer{padding-top:4px}
  .chat-composer textarea{max-height:18dvh}
 }
+
+
+/* Chat shell refinement: conversation-first layout inspired by modern AI chat apps. */
+body:has(#chatScreen:not([hidden])){
+  padding:0;
+  background:var(--safyr-night);
+}
+body:has(#chatScreen:not([hidden])) .app-header,
+body:has(#chatScreen:not([hidden])) .chat-top{
+  display:none!important;
+}
+body:has(#chatScreen:not([hidden])) #chatScreen{
+  width:100%;max-width:none;margin:0;padding:0;
+  min-height:100dvh;height:100dvh;gap:0;
+}
+body:has(#chatScreen:not([hidden])) .chat-log{
+  width:100%;max-width:860px;margin:0 auto;
+  padding:calc(64px + env(safe-area-inset-top)) 18px 24px;
+  gap:22px;
+}
+body:has(#chatScreen:not([hidden])) .chat-assistant{
+  padding:2px 4px;min-height:0;
+}
+body:has(#chatScreen:not([hidden])) .chat-assistant::before{display:none}
+body:has(#chatScreen:not([hidden])) .chat-user{
+  max-width:min(82%,680px);padding:10px 15px;border-radius:20px;
+}
+body:has(#chatScreen:not([hidden])) .chat-composer{
+  width:100%;max-width:860px;margin:0 auto;
+  padding:12px 18px max(14px,env(safe-area-inset-bottom));
+  gap:8px;align-items:flex-end;
+  background:linear-gradient(180deg,transparent,var(--safyr-night) 12%);
+}
+body:has(#chatScreen:not([hidden])) .chat-composer textarea{
+  min-height:54px;max-height:24dvh;padding:15px 18px;
+  border:1px solid #46546a;border-radius:26px;
+  background:#17243A;box-shadow:0 2px 12px #0003;
+}
+body:has(#chatScreen:not([hidden])) .chat-composer .primary{
+  min-width:54px;width:54px;height:54px;min-height:54px;
+  padding:0;border-radius:50%;font-size:0;
+}
+body:has(#chatScreen:not([hidden])) .chat-composer .primary::after{
+  content:"↑";font-size:25px;font-weight:700;line-height:1;
+}
+body:has(#chatScreen:not([hidden])) .side-menu-handle{
+  top:max(9px,env(safe-area-inset-top));left:10px;
+  width:42px;height:42px;border:1px solid var(--safyr-titanium-line);
+  border-radius:13px;background:#17243Aee;box-shadow:0 2px 10px #0004;
+}
+body:has(#chatScreen:not([hidden])) .chat-screen::before{opacity:.025}
+@media(max-width:480px){
+ body:has(#chatScreen:not([hidden])) .chat-log{padding-left:16px;padding-right:16px}
+ body:has(#chatScreen:not([hidden])) .chat-composer{padding-left:12px;padding-right:12px}
+}
+@media(prefers-reduced-motion:reduce){
+ body:has(#chatScreen:not([hidden])) .chat-log{scroll-behavior:auto}
+}
