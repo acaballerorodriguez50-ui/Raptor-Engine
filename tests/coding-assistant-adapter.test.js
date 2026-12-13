@@ -10,11 +10,6 @@ function fixture({externalReady=false}={}){
   'project-1:1':{'index.html':bytes('<h1>antiguo</h1>')},
   'project-1:2':{'index.html':bytes('<h1>actual</h1>'),'src/app.js':bytes('console.log("actual")'),'image.bin':new Uint8Array([0,1,2])}
  };
- const vcs={
-  summaries:async()=>[project],
-  snaps:async()=>snapshots,
-  read:async id=>content[id]||{}
- };
  const calls=[],vcsCalls={read:0,readMany:[],inspectFiles:0};
  const vcs={
   workspaceHead:async()=>({project,snapshot:snapshots[1]}),
