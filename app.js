@@ -157,8 +157,8 @@ $('menuToggle').onclick=()=>{const m=$('globalMenu'),b=$('menuToggle');m.hidden=
 $('settingsOpen').onclick=()=>{settingsReturn=currentView;closeGlobalMenu();history.pushState({v:'settings',returnView:settingsReturn},'');show('settings');void status()};
 $('navSettings').onclick=()=>{$('settingsOpen').click();closeBottomNav()}; 
 const bottomNav=$('bottomNav'),bottomNavToggle=$('bottomNavToggle'),bottomNavItems=$('bottomNavItems');
-function closeBottomNav(){if(!bottomNav||!bottomNavToggle||!bottomNavItems)return;bottomNav.classList.add('is-collapsed');bottomNavItems.hidden=true;bottomNavToggle.setAttribute('aria-expanded','false');bottomNavToggle.setAttribute('aria-label','Desplegar navegación')}
-function toggleBottomNav(){const open=bottomNavItems.hidden;bottomNavItems.hidden=!open;bottomNav.classList.toggle('is-collapsed',!open);bottomNavToggle.setAttribute('aria-expanded',String(open));bottomNavToggle.setAttribute('aria-label',open?'Plegar navegación':'Desplegar navegación')}
+function closeBottomNav(){if(!bottomNav||!bottomNavToggle||!bottomNavItems)return;bottomNav.classList.add('is-collapsed');document.body.classList.remove('bottom-nav-expanded');bottomNavItems.hidden=true;bottomNavToggle.setAttribute('aria-expanded','false');bottomNavToggle.setAttribute('aria-label','Desplegar navegación')}
+function toggleBottomNav(){const open=bottomNavItems.hidden;bottomNavItems.hidden=!open;bottomNav.classList.toggle('is-collapsed',!open);document.body.classList.toggle('bottom-nav-expanded',open);bottomNavToggle.setAttribute('aria-expanded',String(open));bottomNavToggle.setAttribute('aria-label',open?'Plegar navegación':'Desplegar navegación')}
 bottomNavToggle.onclick=toggleBottomNav;
 for(const id of ['navChat','navTools','navProjects'])$(id).addEventListener('click',closeBottomNav);
 
