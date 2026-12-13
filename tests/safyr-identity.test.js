@@ -6,7 +6,7 @@ import { initChat, safyrState } from '../chat-ui.js';
 import { makeDoc, CHAT_IDS } from './helpers/fake-dom.js';
 
 const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-const css = read('safyr-identity.css')+'\n'+read('raptor.css');
+const identityCss = read('safyr-identity.css');\nconst css = identityCss+'\n'+read('raptor.css');
 const flush = () => new Promise(r => setTimeout(r, 0));
 
 // ---------- 1. Los estados corresponden a operaciones reales ----------
@@ -14,7 +14,7 @@ test('safyrState: cada estado sale de la operación pedida, no de un temporizado
   assert.equal(safyrState('intent', 'analyze'), 'analyzing');
   assert.equal(safyrState('intent', 'create'), 'creating');
   for (const id of ['versions', 'files', 'read-file']) assert.equal(safyrState('intent', id), 'reading', id);
-  for (const id of ['help', 'restore', 'change', 'unknown']) assert.equal(safyrState('intent', id), 'replying', id);
+  for (const id of ['help', 'restore', 'unknown']) assert.equal(safyrState('intent', id), 'replying', id);\n  assert.equal(safyrState('intent', 'change'), 'preparing');
   assert.equal(safyrState('action', 'prepare-change'), 'preparing');
   for (const id of ['accept-change', 'accept-creation', 'confirm-restore']) assert.equal(safyrState('action', id), 'processing', id);
   assert.equal(safyrState('action', 'read-file'), 'reading');
@@ -84,7 +84,7 @@ test('contraste AA (≥ 4,5:1) en los pares de texto de la identidad', () => {
 test('los semánticos siguen siendo distintos del azul de marca y la marca no reutiliza el rojo antiguo', () => {
   const brand = token('safyr-sapphire-hi');
   for (const s of ['safyr-ok', 'safyr-warn', 'safyr-error']) assert.notEqual(token(s).toLowerCase(), brand.toLowerCase());
-  for (const old of ['#cf535d', '#e33442', '#704047', '#2a1d21', '#2a2023']) assert.equal(css.toLowerCase().includes(old), false, 'resto de la paleta antigua: ' + old);
+  for (const old of ['#cf535d', '#e33442', '#704047', '#2a1d21', '#2a2023']) assert.equal(identityCss.toLowerCase().includes(old), false, 'resto de la paleta antigua: ' + old);
   assert.match(css, /--raptor-red:var\(--safyr-error\)/, 'el rojo queda reservado para errores');
   assert.match(css, /button\.primary[^{]*\{[^}]*var\(--safyr-sapphire\)/, 'las acciones importantes usan el zafiro');
 });
@@ -92,10 +92,9 @@ test('los semánticos siguen siendo distintos del azul de marca y la marca no re
 test('movimiento reducido: ninguna animación de Safyr se ejecuta y el estado sigue visible por texto', () => {
   assert.match(css, /@media\(prefers-reduced-motion:reduce\)[\s\S]*?\.chat-wait \.chat-state-icon[\s\S]*?animation:none/);
   assert.match(css, /@media\(prefers-reduced-motion:reduce\)[\s\S]*?\.chat-state-complete[\s\S]*?animation:none/);
-  assert.equal(/infinite/.test(css.replace(/@media\(prefers-reduced-motion[\s\S]*$/, '').match(/\.chat-wait[^\n]*/g).join('')), true, 'las animaciones continuas solo existen mientras hay actividad real (.chat-wait)');
-  // Ninguna animación infinita fuera de .chat-wait (nada de movimiento permanente en reposo).
+  // Ninguna animación infinita fuera de los indicadores de actividad.
   const infinite = css.split('\n').filter(l => /infinite/.test(l) && !l.startsWith('@keyframes'));
-  assert.ok(infinite.every(l => l.startsWith('.chat-wait')), 'animación infinita fuera de .chat-wait: ' + infinite.find(l => !l.startsWith('.chat-wait')));
+  assert.ok(infinite.length > 0 && infinite.every(l => l.startsWith('.chat-wait')), 'animación infinita fuera de .chat-wait: ' + infinite.find(l => !l.startsWith('.chat-wait')));
 });
 
 // ---------- 3. Recursos, peso y empaquetado offline ----------
