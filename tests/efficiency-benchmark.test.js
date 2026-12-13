@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
 import * as db from '../db.js';
 import { analyzeSnapshot } from '../analyzer.js';
-import { newProject, commit, read, sha, mergeFiles } from '../vcs.js';
+import { newProject, commit, read, readMany, inspectFiles, sha, mergeFiles } from '../vcs.js';
 import { zip, unzip } from '../zip.js';
 import { preparePatch } from '../patch.js';
 import { saveLesson, findRelevantLessons } from '../learning.js';
@@ -183,6 +183,29 @@ test('EFF-05 benchmark informativo: recuperación de lecciones MEM',async()=>{
  assert.equal(result.result.length,5);
  assert.ok(result.result.every(x=>x.title.startsWith('Lección relevante ')));
  record('EFF-05','50 lecciones; 10 relevantes; 40 distractoras',{lessons:50,relevant:10,distractors:40,rounds:7},result);
+});
+
+
+test('EFF-07 benchmark informativo: lectura de contexto seleccionado frente a lectura completa',async()=>{
+ const files=makeFiles('src',24,4096),project=await newProject('EFF-07 fixture');
+ const saved=await commit(project.id,files,'EFF-07 base','dev',project.id+':0');
+ const paths=Object.keys(files).slice(0,4);
+ const full=await measure(()=>read(saved.id),5,5);
+ const selected=await measure(()=>readMany(saved.id,paths),5,5);
+ assert.equal(Object.keys(selected.result).length,4);
+ const totalBytes=Object.values(files).reduce((n,b)=>n+b.length,0),selectedBytes=paths.reduce((n,path)=>n+files[path].length,0);
+ record('EFF-07A','lectura completa para 24 archivos × 4 KiB',{files:24,bytesLoaded:totalBytes,scope:'full-snapshot'},full);
+ record('EFF-07B','contexto seleccionado de 4 archivos × 4 KiB',{files:4,projectFiles:24,bytesLoaded:selectedBytes,scope:'selected-only',fullReadMedianMs:full.medianMs},selected);
+ assert.equal(selectedBytes,totalBytes/6);
+});
+
+test('EFF-08 benchmark informativo: inventario sin conservar el contenido de los archivos',async()=>{
+ const files=makeFiles('src',24,4096),project=await newProject('EFF-08 fixture');
+ const saved=await commit(project.id,files,'EFF-08 base','dev',project.id+':0');
+ const result=await measure(()=>inspectFiles(saved.id),5,5);
+ assert.equal(result.result.length,24);
+ assert.ok(result.result.every(file=>file.size===4096&&file.validUtf8));
+ record('EFF-08','inventario de 24 archivos × 4 KiB; devuelve metadatos',{files:24,totalBytes:24*4096,retainedContentBytes:0},result);
 });
 
 test('EFF-06 benchmark informativo: combinación de archivos locales',async()=>{
