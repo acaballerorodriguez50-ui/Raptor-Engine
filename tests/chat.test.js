@@ -26,7 +26,7 @@ test('Safyr distingue análisis, escritura, lectura, preparación y ejecución s
   assert.equal(safyrState('intent','unknown'),'replying');
   assert.equal(safyrState('intent','read-file'),'reading');
   assert.equal(safyrState('intent','change'),'preparing');
-  assert.equal(safyrState('intent','create'),'processing');
+  assert.equal(safyrState('intent','create'),'creating');
   assert.equal(safyrState('action','prepare-change'),'preparing');
   assert.equal(safyrState('action','read-file'),'reading');
   assert.equal(safyrState('action','open-project'),'switching');
