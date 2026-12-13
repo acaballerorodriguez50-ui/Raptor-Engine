@@ -459,3 +459,16 @@ body:has(#chatScreen:not([hidden])) .chat-workspace-toggle{
   padding:5px 12px;border:1px solid #8da0b766;border-radius:18px;
   background:#202c3b;color:#cbd5e1;font-size:12px;
 }
+
+
+/* Evita que Flexbox comprima mensajes largos cuando el historial ocupa poco alto.
+   Cada mensaje conserva su altura natural; el espacio entre ellos pertenece al flujo. */
+body:has(#chatScreen:not([hidden])) .chat-log{
+  align-content:flex-start;
+  justify-content:flex-start;
+}
+body:has(#chatScreen:not([hidden])) .chat-log > .chat-msg{
+  flex:0 0 auto;
+  position:relative;
+  isolation:isolate;
+}
