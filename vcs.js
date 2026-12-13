@@ -165,7 +165,9 @@ export async function read(sid){const{tree}=await checkedTree(sid);
 // Lista las rutas de una versión sin cargar el contenido de ningún archivo (la lista sale del árbol validado).
 export async function readPaths(sid){const{names}=await checkedTree(sid);return names.slice()}
 // Lee y verifica UN solo archivo de una versión: solo se carga el blob pedido, no el proyecto completo.
-export async function readOne(sid,path){const files=await readMany(sid,[path],{maxBytesPerFile:LIM.one,maxTotalBytes:LIM.one});return files[path]}
+export async function readOne(sid,path){const{tree}=await checkedTree(sid);if(typeof path!=='string'||!own(tree,path))throw Error('El archivo no existe en esa versión: '+String(path).slice(0,100));
+ const h=tree[path],raw=await db.tx(['blobs'],o=>o.blobs.get(h),'readonly');if(!raw)throw Error('Falta contenido: '+path);
+ const b=raw instanceof Uint8Array?raw:new Uint8Array(raw);if(await sha(b)!==h)throw Error('Archivo dañado: '+path);return b}
 export const kindOf=async s=>(await db.get('marks',s.id))?.kind||s.kind;
 export async function markStable(sid){await read(sid);await db.tx(['marks'],async o=>{if(!await o.marks.get(sid))await o.marks.add({id:sid,kind:'stable',ts:Date.now()})});await log('info','estable '+sid)}
 export function diff(a,b){const A=a.tree,B=b.tree;return{added:Object.keys(B).filter(p=>!own(A,p)),removed:Object.keys(A).filter(p=>!own(B,p)),modified:Object.keys(B).filter(p=>own(A,p)&&A[p]!==B[p])}}
