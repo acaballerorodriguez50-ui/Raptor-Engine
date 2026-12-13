@@ -30,7 +30,7 @@ function setup(handle) {
   initChat({ engine: { handle, perform: handle, capabilities: () => ({ local: [], external: [] }) }, getActiveProject: async () => null, onNavigate() {}, doc });
   const log = doc.getElementById('chatLog'), input = doc.getElementById('chatInput');
   const send = async text => { input.value = text; const p = doc.getElementById('chatSend').onclick(); await flush(); return p; };
-  return { log, send, input, get workspace() { return doc.getElementById('chatWorkspace'); } };
+  return { log, send, input, getWorkspace: () => log.children.flatMap(message => message.children).find(child => child.className === 'chat-workspace') || null };
 }
 const waiting = log => log.children.filter(c => /\bchat-wait\b/.test(c.className));
 
@@ -51,13 +51,14 @@ test('mientras se analiza hay UN mensaje de espera con estado «analyzing» y et
 test('la ayuda continúa la conversación sin borrar los detalles de la respuesta anterior', async () => {
   let release;
   const gate = new Promise(resolve => { release = resolve; });
-  const { log, send, workspace } = setup(async text => {
+  const { log, send, getWorkspace } = setup(async text => {
     if (text === 'analiza el proyecto') return { text: 'Informe listo.', view: { kind: 'analysis', versionNumber: 1, fileCount: 0, totalBytes: 0, issues: [], limitations: [] } };
     await gate;
     return { text: 'Esta es la ayuda de Raptor.' };
   });
   await send('analiza el proyecto'); await flush(); await flush();
-  assert.equal(workspace.hidden, false, 'el informe debe abrir el espacio de trabajo');
+  const workspace = getWorkspace();
+  assert.ok(workspace && !workspace.hidden, 'el informe debe abrir sus detalles dentro de su respuesta');
   await send('ayuda');
   assert.equal(workspace.hidden, false, 'los detalles anteriores permanecen dentro de su mensaje');
   release(); await flush(); await flush();
