@@ -68,10 +68,13 @@ function fakeTools(overrides = {}) {
 test('motor: ayuda y capacidades distinguen lo local de la IA externa no disponible', async () => {
   const engine = createChatEngine(fakeTools());
   const help = await engine.handle('ayuda');
-  assert.equal(help.view.kind, 'capabilities');
-  assert.ok(help.view.capabilities.local.length >= 5);
-  assert.equal(help.view.capabilities.external[0].state, 'unavailable');
-  assert.match(help.view.capabilities.external[0].note, /No disponible/);
+  assert.match(help.text, /Puedo ayudarte a revisar un proyecto/);
+  assert.match(help.text, /todavía no tengo conectada una IA externa/i);
+  assert.equal(help.view, undefined);
+  const local = describeCapabilities({ externalReady: false });
+  assert.ok(local.local.length >= 5);
+  assert.equal(local.external[0].state, 'unavailable');
+  assert.match(local.external[0].note, /No disponible/);
   assert.equal(describeCapabilities({ externalReady: true }).external[0].state, 'connected');
   const unknown = await engine.handle('cuéntame un chiste');
   assert.match(unknown.text, /no entiendo/i);
@@ -369,11 +372,15 @@ test('interfaz: el historial visible está acotado y el código no usa innerHTML
   }
 });
 
-test('index.html: estructura del chat, sin botones sin función y con navegación de tres entradas', () => {
+test('index.html: estructura del chat y menú inferior plegable con cuatro destinos', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  for (const id of CHAT_IDS.filter(id => !['chatProject'].includes(id)).concat(['chatScreen', 'chatProject', 'navChat'])) assert.ok(html.includes('id="' + id + '"'), id);
+  for (const id of CHAT_IDS.filter(id => !['chatProject'].includes(id)).concat(['chatScreen', 'chatProject', 'navChat', 'navSettings'])) assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(html, /<main id="home" hidden>/);
-  assert.equal([...html.matchAll(/<nav id="bottomNav"[\s\S]*?<\/nav>/g)][0][0].match(/<button /g).length, 3);
+  const bottom = [...html.matchAll(/<nav id="bottomNav"[\\s\\S]*?<\\/nav>/g)][0][0];
+  assert.equal((bottom.match(/<button /g) || []).length, 5);
+  assert.match(bottom, /id="bottomNavToggle"/);
+  assert.match(bottom, /id="bottomNavItems"/);
+  assert.match(bottom, /Configuración/);
   assert.ok(!/<iframe/i.test(html));
   for (const target of ['projects', 'settings', 'logs', 'tools']) assert.ok(html.includes('data-chat-nav="' + target + '"'), target);
   // cada botón del panel lateral y del chat tiene manejador en el código
