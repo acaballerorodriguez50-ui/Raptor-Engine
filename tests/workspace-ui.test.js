@@ -40,7 +40,7 @@ test('los módulos del asistente se incluyen en la caché offline versionada',()
  assert.match(worker,/'coding-assistant-adapter\.js'/);
  assert.match(worker,/'coding-assistant-ui\.js'/);
  assert.match(worker,/'repair-workflow\.js'/);
- assert.match(worker,/const VER='0\.3\.3',PFX='oc-dev-',C=PFX\+VER\+'-r38'/);
+ assert.match(worker,/const VER='0\.3\.3',PFX='oc-dev-',C=PFX\+VER\+'-r39'/);
 });
 test('la navegación mantiene una sola sección abierta y admite teclado',()=>{
   assert.match(controller,/for\(const item of panels\)item\.open=item===panel/);
