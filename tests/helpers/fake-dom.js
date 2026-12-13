@@ -1,6 +1,6 @@
 // DOM mínimo para probar la lógica de chat-ui.js sin dependencias. No mide diseño ni CSS.
 export class El {
-  constructor(doc, tag) { this.doc = doc; this.tagName = tag.toUpperCase(); this.children = []; this.parent = null; this.className = ''; this._text = ''; this.hidden = false; this.disabled = false; this.value = ''; this.attrs = {}; this.dataset = {}; this.style = {}; this.type = ''; this.onclick = null; this.onkeydown = null; }
+  constructor(doc, tag) { this.doc = doc; this.tagName = tag.toUpperCase(); this.id = ''; this.children = []; this.parent = null; this.className = ''; this._text = ''; this.hidden = false; this.disabled = false; this.value = ''; this.attrs = {}; this.dataset = {}; this.style = {}; this.type = ''; this.onclick = null; this.onkeydown = null; }
   get textContent() { return this._text + this.children.map(c => c.textContent).join(''); }
   set textContent(v) { this._text = String(v); this.children.forEach(c => { c.parent = null; }); this.children = []; }
   append(...nodes) { for (const n of nodes) { if (n.parent) n.parent.children = n.parent.children.filter(c => c !== n); n.parent = this; this.children.push(n); } }
@@ -20,10 +20,21 @@ export class El {
 export function makeDoc(ids) {
   const doc = { activeElement: null, listeners: {}, byId: {} };
   doc.createElement = tag => new El(doc, tag);
-  doc.getElementById = id => doc.byId[id] ?? null;
+  doc.getElementById = id => {
+    const seen = new Set();
+    const find = node => {
+      if (!node || seen.has(node)) return null;
+      seen.add(node);
+      if (node.id === id) return node;
+      for (const child of node.children || []) { const match = find(child); if (match) return match; }
+      return null;
+    };
+    for (const root of Object.values(doc.byId)) { const match = find(root); if (match) return match; }
+    return doc.byId[id] ?? null;
+  };
   doc.addEventListener = (type, fn) => { (doc.listeners[type] ||= []).push(fn); };
   doc.fire = (type, event) => (doc.listeners[type] || []).forEach(fn => fn(event));
-  for (const id of ids) doc.byId[id] = new El(doc, 'div');
+  for (const id of ids) { doc.byId[id] = new El(doc, 'div'); doc.byId[id].id = id; }
   for (const id of ['chatWorkspace', 'chatDrawer', 'chatBackdrop', 'chatWorkspaceToggle']) doc.byId[id].hidden = true;
   const nav = doc.byId.chatDrawer;
   for (const target of ['projects', 'settings', 'logs', 'tools']) { const b = new El(doc, 'button'); b.dataset.chatNav = target; nav.append(b); }
