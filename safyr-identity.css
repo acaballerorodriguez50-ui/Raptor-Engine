@@ -27,7 +27,6 @@ button.danger{color:#ff9aa4;border-color:#8b3942;background:#25191c}
 .v input[type=checkbox]{accent-color:var(--safyr-sapphire)}
 #patchReview,.import-progress{border-color:var(--safyr-sapphire-hi)}
 .import-progress{background:var(--safyr-panel)}
-#bottomNav button[aria-current="page"]{border-color:var(--safyr-sapphire-line);background:var(--safyr-sapphire-wash);color:var(--safyr-pearl)}
 .learning-success{border-left-color:var(--safyr-ok);background:#10231f;color:var(--safyr-pearl)}
 .info{background:var(--safyr-sapphire-wash);border-color:var(--safyr-sapphire-line);border-left-color:var(--safyr-sapphire-hi);color:var(--safyr-pearl)}
 .global-menu{background:var(--safyr-surface)}
