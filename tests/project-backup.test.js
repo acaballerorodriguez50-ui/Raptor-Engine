@@ -3,7 +3,7 @@ import { beforeEach, afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as db from '../db.js';
 import {
-  newProject, commit, snaps, read, markStable,
+  newProject, commit, snaps, read, markStable, sha,
   makeBackup, makeProjectBackup, markProjectBackupDownloaded, projectBackupStatus, verifyProjectBackup, confirmProjectBackup, confirmAnyBackup,
   restoreProjectBackup, deleteProject, loadAnyBackup
 } from '../vcs.js';
@@ -11,6 +11,7 @@ import { zip, unzip } from '../zip.js';
 import { saveLesson, createProposal } from '../learning.js';
 
 const enc = new TextEncoder();
+const rewriteProjectManifest=async(bytes,mutate)=>{const entries=unzip(bytes),manifest=JSON.parse(new TextDecoder().decode(entries['PROJECT.json']));mutate(manifest);const{manifestHash,...unsigned}=manifest;manifest.manifestHash=await sha(enc.encode(JSON.stringify(unsigned)));entries['PROJECT.json']=enc.encode(JSON.stringify(manifest));return new Uint8Array(await zip(entries).arrayBuffer())};
 let activeDb;
 let project;
 let first;
@@ -316,6 +317,34 @@ test('evita nombres duplicados al recuperar un proyecto cuya identidad ya no exi
   assert.match(restored.project.name, /\(recuperado\)/);
   const projects = await db.all('projects');
   assert.equal(new Set(projects.map(x => x.name.toLowerCase())).size, projects.length);
+});
+
+test('rechaza copias completas que exceden el límite de memoria de aprendizaje por proyecto',async()=>{
+ const{blob}=await makeProjectBackup(project.id),bytes=new Uint8Array(await blob.arrayBuffer());
+ const tooManyLessons=await rewriteProjectManifest(bytes,m=>{m.lessons=Array.from({length:151},(_,i)=>({id:'lesson-'+i,scope:'project',projectId:project.id,status:'experimental',confidence:'low',title:'Lección'}));m.stats.projectLessons=151});
+ await assert.rejects(verifyProjectBackup(tooManyLessons),/límite de memoria|demasiados registros/i);
+ const tooManyProposals=await rewriteProjectManifest(bytes,m=>{m.proposals=Array.from({length:151},(_,i)=>({id:'proposal-'+i,projectId:project.id,status:'proposed',title:'Propuesta',problem:'Problema',evidence:'Evidencia',recommendation:'Recomendación'}));m.stats.proposals=151});
+ await assert.rejects(verifyProjectBackup(tooManyProposals),/límite de memoria|demasiados registros/i);
+});
+
+test('rechaza recuperar memoria cuando se superaría el límite global de registros',async()=>{
+ await saveLesson({scope:'project',projectId:project.id,title:'Lección de copia',problem:'Problema',observations:'Contexto',tests:'Prueba'});
+ const{blob}=await makeProjectBackup(project.id),bytes=new Uint8Array(await blob.arrayBuffer());
+ await deleteProject(project.id);
+ await db.tx(['lessons'],async o=>{for(let i=0;i<500;i++)await o.lessons.add({id:'global-'+i,scope:'reusable',projectId:null,status:'experimental',confidence:'low',title:'Global '+i})});
+ await assert.rejects(restoreProjectBackup(bytes),/límite global de memoria/i);
+ assert.equal(await db.get('projects',project.id),undefined);
+ assert.equal((await db.all('lessons')).length,500);
+});
+
+test('rechaza recuperar memoria cuando se superaría el límite por proyecto',async()=>{
+ await saveLesson({scope:'project',projectId:project.id,title:'Lección de copia',problem:'Problema',observations:'Contexto',tests:'Prueba'});
+ const{blob}=await makeProjectBackup(project.id),bytes=new Uint8Array(await blob.arrayBuffer());
+ await deleteProject(project.id);
+ await db.tx(['lessons'],async o=>{for(let i=0;i<150;i++)await o.lessons.add({id:'project-'+i,scope:'project',projectId:project.id,status:'experimental',confidence:'low',title:'Local '+i})});
+ await assert.rejects(restoreProjectBackup(bytes),/límite por proyecto/i);
+ assert.equal(await db.get('projects',project.id),undefined);
+ assert.equal((await db.all('lessons')).length,150);
 });
 
 test('un proyecto vacío también puede conservarse como copia completa', async () => {
