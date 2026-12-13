@@ -264,3 +264,7 @@ body.bottom-nav-expanded{padding-bottom:calc(142px + env(safe-area-inset-bottom)
 }
 @media(prefers-reduced-motion:reduce){.chat-drawer{transition:none}.chat-log{scroll-behavior:auto}}
 @media(max-height:520px){.chat-screen{min-height:calc(100dvh - 84px)}.chat-log{min-height:24vh}}
+
+@keyframes safyr-drawer-enter{from{transform:translateX(-102%)}to{transform:translateX(0)}}
+.chat-drawer:not([hidden]){animation:safyr-drawer-enter .22s cubic-bezier(.2,.75,.25,1) both}
+@media(prefers-reduced-motion:reduce){.chat-drawer:not([hidden]){animation:none}}
