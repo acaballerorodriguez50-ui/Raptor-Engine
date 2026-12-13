@@ -288,3 +288,73 @@ body:has(#chatScreen:not([hidden])) .chat-drawer-nav button[aria-current="page"]
 @media(max-height:520px){body:has(#chatScreen:not([hidden])) .chat-log{padding-top:58px;gap:15px}body:has(#chatScreen:not([hidden])) .chat-composer{margin-bottom:4px}body:has(#chatScreen:not([hidden])) .chat-composer textarea{max-height:18dvh}}
 @media(prefers-reduced-motion:reduce){body:has(#chatScreen:not([hidden])) .chat-log{scroll-behavior:auto}body:has(#chatScreen:not([hidden])) .chat-composer,body:has(#chatScreen:not([hidden])) .chat-composer textarea{transition:none}.chat-drawer:not([hidden]){animation:none}.chat-wait .chat-state-icon,.chat-state-complete{animation:none!important}}
 @media(forced-colors:active){body:has(#chatScreen:not([hidden])) .chat-composer{border:1px solid CanvasText}body:has(#chatScreen:not([hidden])) .chat-user{border:1px solid CanvasText}}
+
+
+/* Safyr — coherencia de conversación y compositor integrado.
+   Todos los mensajes de Raptor comparten la misma superficie tipográfica; solo el usuario usa burbuja. */
+body:has(#chatScreen:not([hidden])) .chat-log{gap:28px;padding-bottom:18px}
+body:has(#chatScreen:not([hidden])) .chat-msg.chat-assistant,
+body:has(#chatScreen:not([hidden])) .chat-msg.chat-assistant.chat-done{
+  align-self:stretch;width:100%;max-width:100%;min-width:0;
+  padding:3px 2px 3px 48px;border:0;border-radius:0;
+  background:transparent;color:#e4e9ef;box-shadow:none;
+}
+body:has(#chatScreen:not([hidden])) .chat-msg.chat-assistant::before{
+  display:block;left:0;top:2px;width:32px;height:32px;
+  border:1px solid #aeb9c655;border-radius:10px;
+  background-color:#202a36;box-shadow:0 2px 10px #0004;
+}
+body:has(#chatScreen:not([hidden])) .chat-msg.chat-assistant.chat-error{
+  padding:10px 12px 10px 48px;border:1px solid #8b4b55;
+  border-radius:12px;background:#281b21;color:#f3dfe2;
+}
+body:has(#chatScreen:not([hidden])) .chat-capabilities{
+  display:grid;gap:7px;margin:15px 0 2px;padding:0;
+  border:0;border-radius:0;background:transparent;color:inherit;
+}
+body:has(#chatScreen:not([hidden])) .chat-capabilities .chat-ws-meta{
+  margin:10px 0 1px;padding:0;color:#9bbcff;
+  font-size:12px;font-weight:750;letter-spacing:.055em;
+}
+body:has(#chatScreen:not([hidden])) .chat-capabilities .chat-cap{
+  margin:0;padding:0;color:#c5ced8;font-size:14px;line-height:1.55;
+}
+body:has(#chatScreen:not([hidden])) .chat-capabilities .chat-cap-off{color:#aeb9c6}
+
+/* El compositor queda anclado visualmente al final, sin competir con el historial. */
+body:has(#chatScreen:not([hidden])) .chat-composer{
+  flex:0 0 auto;align-self:center;gap:10px;
+  margin:8px auto max(10px,env(safe-area-inset-bottom));
+  padding:9px 10px 9px 18px;
+  border:1px solid #c6d0dc;border-radius:28px;
+  background:linear-gradient(145deg,#e8edf2 0%,#cbd4de 52%,#b7c3d0 100%);
+  box-shadow:0 9px 30px #0006, inset 0 1px 0 #ffffffb8;
+}
+body:has(#chatScreen:not([hidden])) .chat-composer textarea{
+  min-height:44px;max-height:min(24dvh,176px);padding:10px 2px 9px;
+  color:#202a36;font-size:16px;line-height:1.5;
+}
+body:has(#chatScreen:not([hidden])) .chat-composer textarea::placeholder{color:#5c6877}
+body:has(#chatScreen:not([hidden])) .chat-composer .primary{
+  flex:0 0 42px;width:42px;min-width:42px;height:42px;min-height:42px;
+  margin:0 0 1px;border:1px solid #70a7ff;border-radius:50%;
+  background:linear-gradient(145deg,#4382f5,#2459c8);
+  box-shadow:0 3px 10px #0b1b3e55;
+}
+body:has(#chatScreen:not([hidden])) .chat-composer .primary::after{
+  content:"↑";font-size:25px;font-weight:700;line-height:1;
+}
+@media(max-width:480px){
+  body:has(#chatScreen:not([hidden])) .chat-log{gap:24px;padding-bottom:14px}
+  body:has(#chatScreen:not([hidden])) .chat-msg.chat-assistant,
+  body:has(#chatScreen:not([hidden])) .chat-msg.chat-assistant.chat-done{padding-left:43px}
+  body:has(#chatScreen:not([hidden])) .chat-msg.chat-assistant::before{width:29px;height:29px}
+  body:has(#chatScreen:not([hidden])) .chat-composer{width:calc(100% - 18px);padding-left:14px;padding-right:8px}
+}
+@media(max-height:520px){
+  body:has(#chatScreen:not([hidden])) .chat-log{gap:16px}
+  body:has(#chatScreen:not([hidden])) .chat-composer{margin-bottom:5px}
+}
+@media(prefers-reduced-motion:reduce){
+  body:has(#chatScreen:not([hidden])) .chat-composer{transition:none}
+}
