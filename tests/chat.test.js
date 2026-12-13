@@ -332,7 +332,8 @@ test('interfaz: propuesta y restauración muestran sus botones junto al contenid
   await $('chatSend').onclick(); await flush();
   const wsButtons = $('chatWorkspaceActions').querySelectorAll('button');
   assert.deepEqual(wsButtons.map(b => b.textContent), ['Aceptar y guardar como nueva versión', 'Rechazar']);
-  assert.equal($('chatLog').lastElementChild.querySelectorAll('button').length, 0, 'sin botones duplicados en el chat');
+  assert.equal($('chatWorkspaceActions').querySelectorAll('button').length, 2, 'las acciones se muestran una sola vez en los detalles de esta respuesta');
+  assert.equal($('chatLog').lastElementChild.querySelectorAll('button').filter(b => /Aceptar y guardar|Rechazar/.test(b.textContent)).length, 2, 'los botones pertenecen a la respuesta y no están duplicados');
   assert.match($('chatWorkspaceBody').textContent, /<html>/);
   wsButtons[0].onclick(); await flush();
   assert.equal(tools.calls.filter(c => c[0] === 'acceptCreation').length, 1);
@@ -387,7 +388,8 @@ test('interfaz: el historial visible está acotado y el código no usa innerHTML
 
 test('index.html: estructura del chat con navegación lateral y sin barra inferior', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  for (const id of CHAT_IDS.filter(id => !['chatProject'].includes(id)).concat(['chatScreen', 'chatProject', 'chatDrawerOpen', 'chatDrawer', 'chatDrawerClose'])) assert.ok(html.includes('id="' + id + '"'), id);
+  for (const id of CHAT_IDS.filter(id => !['chatProject','chatWorkspace','chatWorkspaceTitle','chatWorkspaceBody','chatWorkspaceActions','chatWorkspaceToggle','chatWorkspaceClose'].includes(id)).concat(['chatScreen', 'chatProject', 'chatDrawerOpen', 'chatDrawer', 'chatDrawerClose'])) assert.ok(html.includes('id="' + id + '"'), id);
+  for (const id of ['chatWorkspace','chatWorkspaceTitle','chatWorkspaceBody','chatWorkspaceActions','chatWorkspaceToggle','chatWorkspaceClose']) assert.equal(html.includes('id="' + id + '"'), false, id+' se crea dentro de la respuesta que lo necesita');
   assert.match(html, /<main id="home" hidden>/);
   assert.match(html, /class="side-menu-handle"/);
   assert.match(html, /data-chat-nav="chat"/);
@@ -508,7 +510,7 @@ test('interfaz: formulario de cambio → diff con marcas + / − → aceptar, to
   assert.match($('chatWorkspaceBody').textContent, /- a[\s\S]*\+ b/, 'las líneas llevan marca textual, no solo color');
   const buttons = $('chatWorkspaceActions').querySelectorAll('button');
   assert.deepEqual(buttons.map(b => b.textContent), ['Aceptar y guardar como nueva versión', 'Rechazar']);
-  assert.equal($('chatLog').lastElementChild.querySelectorAll('button').length, 0, 'sin botones duplicados en el chat');
+  assert.equal($('chatWorkspaceActions').querySelectorAll('button').length, 2, 'las acciones se muestran una sola vez en los detalles de esta respuesta');
   buttons[0].onclick(); await flush();
   assert.equal(tools.calls.filter(c => c[0] === 'acceptChange').length, 1);
   assert.ok(buttons.every(b => b.disabled)); assert.match($('chatWorkspaceBody').textContent, /Cambio aceptado/);
@@ -577,9 +579,9 @@ test('la ayuda se muestra dentro de la respuesta y una consulta nueva no deja de
   input.value = 'ayuda'; await doc.getElementById('chatSend').onclick(); await flush();
   let message = doc.getElementById('chatLog').lastElementChild;
   assert.ok(message.children.some(child => child.className === 'chat-capabilities'));
-  assert.equal(doc.getElementById('chatWorkspace'), null, 'la ayuda no crea un panel independiente');
+  assert.equal(message.children.some(child => child.className === 'chat-workspace'), false, 'la ayuda no crea un panel independiente');
   input.value = 'hola'; await doc.getElementById('chatSend').onclick(); await flush();
   message = doc.getElementById('chatLog').lastElementChild;
-  assert.equal(doc.getElementById('chatWorkspaceToggle'), null, 'una respuesta normal no hereda controles anteriores');
+  assert.equal(message.children.some(child => child.id === 'chatWorkspaceToggle'), false, 'una respuesta normal no hereda controles anteriores');
   assert.equal(message.children.some(child => child.className === 'chat-capabilities'), false);
 });
