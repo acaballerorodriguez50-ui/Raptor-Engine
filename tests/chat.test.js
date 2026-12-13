@@ -374,7 +374,7 @@ test('interfaz: panel lateral, navegación, nueva conversación y errores visibl
   assert.match($('chatLog').lastElementChild.textContent, /No se pudo completar: Sin versión/);
   assert.equal($('chatSend').disabled, false);
   $('chatNew').onclick();
-  assert.equal($('chatLog').children.length, 1); assert.equal($('chatWorkspaceToggle').hidden, true);
+  assert.equal($('chatLog').children.length, 1); assert.equal($('chatWorkspaceToggle'), null, 'una conversación nueva no conserva controles de respuestas anteriores');
 });
 
 test('interfaz: el historial visible está acotado y el código no usa innerHTML ni almacenamiento', async () => {
