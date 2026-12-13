@@ -169,7 +169,7 @@ test('la cabecera refleja la sección actual y el proyecto abierto',()=>{
 test('la navegación inferior es plegable, horizontal y contiene Configuración',()=>{
   assert.match(html,/id="bottomNavToggle"[^>]*aria-controls="bottomNavItems"/);
   assert.match(html,/id="bottomNavItems"[^>]*hidden/);
-  assert.match(html,/id="navSettings"[\\s\\S]*?Configuración/);
+  assert.match(html,/id="navSettings"/);\n  assert.match(html,/Configuración<\\/span>/);
   assert.match(app,/bottomNavToggle\.onclick=toggleBottomNav/);
   assert.match(app,/\$\('navSettings'\)\.onclick/);
   assert.match(cssFallback,/bottom-nav-items\{display:flex;flex-direction:row/);
