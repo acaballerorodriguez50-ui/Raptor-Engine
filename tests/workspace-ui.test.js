@@ -40,7 +40,7 @@ test('los módulos del asistente se incluyen en la caché offline versionada',()
  assert.match(worker,/'coding-assistant-adapter\.js'/);
  assert.match(worker,/'coding-assistant-ui\.js'/);
  assert.match(worker,/'repair-workflow\.js'/);
- assert.match(worker,/const VER='0\.3\.3',PFX='oc-dev-',C=PFX\+VER\+'-r27'/);
+ assert.match(worker,/const VER='0\.3\.3',PFX='oc-dev-',C=PFX\+VER\+'-r28'/);
 });
 test('la navegación mantiene una sola sección abierta y admite teclado',()=>{
   assert.match(controller,/for\(const item of panels\)item\.open=item===panel/);
@@ -166,6 +166,15 @@ test('la cabecera refleja la sección actual y el proyecto abierto',()=>{
   assert.match(app,/label\.textContent=v==='chat'\?'Chat':v==='home'\?'Mis proyectos'/);
 });
 
+test('la navegación inferior es plegable, horizontal y contiene Configuración',()=>{
+  assert.match(html,/id="bottomNavToggle"[^>]*aria-controls="bottomNavItems"/);
+  assert.match(html,/id="bottomNavItems"[^>]*hidden/);
+  assert.match(html,/id="navSettings"[^>]*Configuración/);
+  assert.match(app,/bottomNavToggle\.onclick=toggleBottomNav/);
+  assert.match(app,/\$\('navSettings'\)\.onclick/);
+  assert.match(cssFallback,/bottom-nav-items\{display:flex;flex-direction:row/);
+  assert.match(cssFallback,/overflow-x:auto/);
+});
 test('el menú contextual queda sobre la barra general y se desplaza horizontalmente',()=>{
   assert.match(predatorCss,/overflow-x:auto/);
   assert.match(predatorCss,/#work>#workspaceNav\{position:fixed/);
