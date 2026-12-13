@@ -5,13 +5,52 @@ const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(
 export const sha=async b=>hex(await crypto.subtle.digest('SHA-256',b));
 export const th=t=>sha(enc.encode(JSON.stringify(Object.keys(t).sort().map(k=>[k,t[k]]))));
 export const log=(lv,m)=>{const safe=redactSecrets(m).value;return db.tx(['log'],o=>o.log.add({t:Date.now(),lv,m:safe.slice(0,300)})).catch(()=>{})};
-export const logs=async n=>(await db.all('log')).slice(-n);
+export const logs=async n=>{const limit=Number.isSafeInteger(n)&&n>0?Math.min(n,1000):0;if(!limit)return[];return(await db.tx(['log'],o=>o.log.tail(limit),'readonly')).reverse()};
 export const projects=()=>db.all('projects');
 // Permite al autodiagnóstico verificar que usa exactamente la misma base seleccionada.
 export const dbName=()=>db.dbName();
 export const dbInstance=()=>db.instanceId();
 export async function newProject(name){name=String(name||'').trim().slice(0,60);if(!name)throw Error('Nombre vacío');const p={id:crypto.randomUUID(),name,created:Date.now(),seq:0};await db.tx(['projects'],o=>o.projects.put(p));await log('info','proyecto: '+name);return p}
 export const snaps=async pid=>(await db.tx(['snaps'],o=>o.snaps.byP(pid),'readonly')).sort((a,b)=>(Number.isSafeInteger(a?.n)?a.n:Number.MAX_SAFE_INTEGER)-(Number.isSafeInteger(b?.n)?b.n:Number.MAX_SAFE_INTEGER));
+export async function workspaceHead(pid){
+ const project=await db.get('projects',pid);
+ if(!project||project.id!==pid)throw Error('El proyecto ya no existe en Raptor.');
+ let snapshot=Number.isSafeInteger(project.seq)&&project.seq>0?await db.get('snaps',pid+':'+project.seq):null;
+ if(!snapshot&&(!Number.isSafeInteger(project.seq)||project.seq===0)){
+  const history=await db.tx(['snaps'],o=>o.snaps.byP(pid),'readonly');
+  history.sort((a,b)=>(Number.isSafeInteger(a?.n)?a.n:0)-(Number.isSafeInteger(b?.n)?b.n:0));
+  snapshot=history[history.length-1]||null;
+ }
+ if(!snapshot)throw Error('El proyecto todavía no tiene una versión guardada o su contador no coincide con el historial.');
+ const check=await inspectSnapshot(snapshot,pid,false);
+ if(!check.ok)throw Error('La última versión del proyecto no supera la verificación de integridad.');
+ return{project:{id:project.id,name:project.name,created:project.created,seq:project.seq},snapshot};
+}
+// Inventario ligero: verifica cada blob de uno en uno y conserva solo metadatos, no el contenido completo del proyecto.
+export async function inspectFiles(sid,{maxTextBytes=1024*1024}={}){
+ if(!Number.isSafeInteger(maxTextBytes)||maxTextBytes<0||maxTextBytes>LIM.one)throw Error('Límite de inventario no válido.');
+ const{tree,names}=await checkedTree(sid),out=[],decoder=new TextDecoder('utf-8',{fatal:true});
+ for(const path of names){
+  const raw=await db.get('blobs',tree[path]);
+  if(!raw)throw Error('Falta contenido: '+path);
+  const bytes=raw instanceof Uint8Array?raw:new Uint8Array(raw);
+  if(bytes.length<=maxTextBytes&&await sha(bytes)!==tree[path])throw Error('Archivo dañado: '+path);
+  const binary=bytes.subarray(0,Math.min(bytes.length,4096)).some(value=>value===0);
+  let validUtf8=null;if(!binary&&bytes.length<=maxTextBytes){validUtf8=false;try{decoder.decode(bytes);validUtf8=true}catch{}}
+  out.push({path,size:bytes.length,binary,validUtf8,integrity:bytes.length<=maxTextBytes?'verified':'not-verified-large'});
+ }
+ return out;
+}
+// Lee archivos seleccionados validando el árbol una sola vez y limitando la memoria temporal.
+export async function readMany(sid,paths,{maxBytesPerFile=LIM.one,maxTotalBytes=LIM.total}={}){
+ if(!Array.isArray(paths)||!paths.length)throw Error('Selecciona al menos un archivo.');
+ if(!Number.isSafeInteger(maxBytesPerFile)||maxBytesPerFile<0||maxBytesPerFile>LIM.one||!Number.isSafeInteger(maxTotalBytes)||maxTotalBytes<0||maxTotalBytes>LIM.total)throw Error('Límites de lectura no válidos.');
+ const{tree}=await checkedTree(sid),unique=[...new Set(paths)],hashes=new Set(),hashCounts=new Map();
+ for(const path of unique){if(typeof path!=='string'||!own(tree,path))throw Error('El archivo no existe en esa versión: '+String(path).slice(0,100));const hash=tree[path];hashes.add(hash);hashCounts.set(hash,(hashCounts.get(hash)||0)+1)}
+ const blobs=await db.tx(['blobs'],async o=>{const out=nul();for(const hash of hashes)out[hash]=await o.blobs.get(hash);return out},'readonly'),verified=nul();let total=0;
+ for(const hash of hashes){const raw=blobs[hash];if(!raw)throw Error('Falta contenido de uno de los archivos seleccionados.');const size=raw.byteLength??raw.length??0,weightedSize=size*(hashCounts.get(hash)||1);if(size>maxBytesPerFile||(total+=weightedSize)>maxTotalBytes)throw Error('Los archivos seleccionados superan el límite de lectura permitido.');const bytes=raw instanceof Uint8Array?raw:new Uint8Array(raw);if(await sha(bytes)!==hash)throw Error('Archivo dañado en el contexto seleccionado.');verified[hash]=bytes}
+ const files=nul();for(const path of unique)files[path]=verified[tree[path]].slice();return files;
+}
 export async function inspectSnapshot(s,pid,allowLegacy=false){
  if(!s||typeof s!=='object'||s.pid!==pid||typeof pid!=='string'||!pid||!Number.isSafeInteger(s.n)||s.n<1||s.id!==pid+':'+s.n)return{ok:false,files:0,th:null};
  if(!own(s,'tree'))return allowLegacy?{ok:true,files:0,th:null,legacy:true}:{ok:false,files:0,th:null};
@@ -128,7 +167,7 @@ export async function readPaths(sid){const{names}=await checkedTree(sid);return 
 // Lee y verifica UN solo archivo de una versión: solo se carga el blob pedido, no el proyecto completo.
 export async function readOne(sid,path){const{tree}=await checkedTree(sid);if(typeof path!=='string'||!own(tree,path))throw Error('El archivo no existe en esa versión: '+String(path).slice(0,100));
  const h=tree[path],raw=await db.tx(['blobs'],o=>o.blobs.get(h),'readonly');if(!raw)throw Error('Falta contenido: '+path);
- const b=new Uint8Array(raw);if(await sha(b)!==h)throw Error('Archivo dañado: '+path);return b}
+ const b=raw instanceof Uint8Array?raw:new Uint8Array(raw);if(await sha(b)!==h)throw Error('Archivo dañado: '+path);return b}
 export const kindOf=async s=>(await db.get('marks',s.id))?.kind||s.kind;
 export async function markStable(sid){await read(sid);await db.tx(['marks'],async o=>{if(!await o.marks.get(sid))await o.marks.add({id:sid,kind:'stable',ts:Date.now()})});await log('info','estable '+sid)}
 export function diff(a,b){const A=a.tree,B=b.tree;return{added:Object.keys(B).filter(p=>!own(A,p)),removed:Object.keys(A).filter(p=>!own(B,p)),modified:Object.keys(B).filter(p=>own(A,p)&&A[p]!==B[p])}}
@@ -303,6 +342,14 @@ const jsonCopy=(value,label)=>{
  try{return JSON.parse(text)}catch{throw Error(label+' no se puede leer como JSON')}
 };
 const validProjectRecord=p=>!!(p&&typeof p==='object'&&typeof p.id==='string'&&p.id&&typeof p.name==='string'&&p.name.trim()&&p.name.length<=60&&Number.isFinite(p.created)&&Number.isSafeInteger(p.seq)&&p.seq>=0);
+const BACKUP_LESSON_STATES=new Set(['experimental','verified','failed','superseded']);
+const BACKUP_PROPOSAL_STATES=new Set(['proposed','approved-for-preparation','rejected','prepared','applied','validated','failed']);
+const boundedText=(v,max,required=false)=>typeof v==='string'&&v.length<=max&&(!required||Boolean(v.trim()));
+const boundedList=(v,count,max)=>v===undefined||Array.isArray(v)&&v.length<=count&&v.every(x=>boundedText(x,max));
+const validHistory=(v,states)=>v===undefined||Array.isArray(v)&&v.length<=10&&v.every(x=>x&&typeof x==='object'&&!Array.isArray(x)&&Number.isFinite(x.at)&&(x.from===null||states.has(x.from))&&states.has(x.to)&&boundedText(x.note,1000));
+const validProjectLesson=(x,pid)=>!!(x&&typeof x==='object'&&!Array.isArray(x)&&typeof x.id==='string'&&x.id.length>0&&x.id.length<=100&&x.scope==='project'&&x.projectId===pid&&BACKUP_LESSON_STATES.has(x.status)&&boundedText(x.title,120,true)&&(!x.confidence||['low','moderate','high'].includes(x.confidence))&&(!x.author||['raptor','raptor-generated','user','user-reported','imported','unknown'].includes(x.author))&&(!x.verifiedBy||['user','external-tool','raptor','unknown'].includes(x.verifiedBy))&&['summary:600','problem:2000','observations:3000','hypotheses:3000','solution:3000','tests:3000','limitations:2000','verificationReason:500'].every(rule=>{const[k,n]=rule.split(':');return x[k]===undefined||boundedText(x[k],Number(n))})&&(!x.source||typeof x.source==='object'&&boundedText(x.source.type,40)&&boundedText(x.source.ref,300)&&boundedText(x.source.context,500))&&boundedList(x.references,20,300)&&boundedList(x.tags,20,50)&&(!x.redactedFields||boundedList(x.redactedFields,20,100))&&(!x.testRun||typeof x.testRun==='object'&&!Array.isArray(x.testRun)&&typeof x.testRun.executed==='boolean'&&['passed','failed','not-run'].includes(x.testRun.result)&&boundedText(x.testRun.date,40)&&boundedText(x.testRun.environment,300)&&boundedText(x.testRun.evidence,500))&&validHistory(x.history,BACKUP_LESSON_STATES));
+const validProjectProposal=x=>!!(x&&typeof x==='object'&&!Array.isArray(x)&&typeof x.id==='string'&&x.id.length>0&&x.id.length<=100&&typeof x.projectId==='string'&&BACKUP_PROPOSAL_STATES.has(x.status)&&boundedText(x.title,160,true)&&boundedText(x.problem,2000,true)&&boundedText(x.evidence,3000,true)&&boundedText(x.recommendation,3000,true)&&['sourceVersionId:120','cause:2000','alternatives:2000','risks:2000','tests:2000','approvalNote:1000'].every(rule=>{const[k,n]=rule.split(':');return x[k]===undefined||boundedText(x[k],Number(n))})&&boundedList(x.affectedFiles,30,300)&&boundedList(x.observedFacts,8,1000)&&boundedList(x.hypotheses,8,1000)&&boundedList(x.reasoning,8,1000)&&(!x.confidence||['low','moderate','high'].includes(x.confidence))&&(!x.patchHint||typeof x.patchHint==='object'&&!Array.isArray(x.patchHint)&&boundedText(x.patchHint.code,80)&&boundedText(x.patchHint.path,300)&&(x.patchHint.line===null||Number.isSafeInteger(x.patchHint.line)&&x.patchHint.line>0))&&(!x.relatedLessons||Array.isArray(x.relatedLessons)&&x.relatedLessons.length<=5&&x.relatedLessons.every(v=>v&&boundedText(v.id,100,true)&&boundedText(v.title,120,true)))&&(!x.historicalLessons||Array.isArray(x.historicalLessons)&&x.historicalLessons.length<=5&&x.historicalLessons.every(v=>v&&boundedText(v.id,100,true)&&boundedText(v.title,120,true)))&&validHistory(x.history,BACKUP_PROPOSAL_STATES));
+
 const projectBackupSnapshotSet=async(pid,{signal,onPhase}={})=>{
  await backupCheckpoint(signal,onPhase,'reading-project-data');
  const raw=await db.tx(['projects','snaps','blobs','marks','lessons','proposals','meta'],async o=>{
@@ -430,6 +477,7 @@ export async function verifyProjectBackup(input,parsedEntries=null,{signal,onPha
  if(!validProjectRecord(project))throw Error('La ficha del proyecto no es válida.');
  if(!Array.isArray(manifest.snapshots)||manifest.snapshots.length!==project.seq||!Array.isArray(manifest.marks)||!Array.isArray(manifest.lessons)||!Array.isArray(manifest.proposals)||!Array.isArray(manifest.blobs))
   throw Error('La copia no contiene todos los registros esperados.');
+ if(manifest.lessons.length>150||manifest.proposals.length>150)throw Error('La copia supera el límite de memoria de aprendizaje por proyecto (150 registros).');
  if(manifest.blobs.length>LIM.files)throw Error('La copia contiene demasiados archivos únicos.');
  const descriptors=new Map();let total=0;
  for(const item of manifest.blobs){
@@ -467,13 +515,13 @@ export async function verifyProjectBackup(input,parsedEntries=null,{signal,onPha
  }
  const lessonIds=new Set();
  for(const lesson of manifest.lessons){
-  if(!lesson||typeof lesson.id!=='string'||!lesson.id||lesson.scope!=='project'||lesson.projectId!==project.id||lessonIds.has(lesson.id))
+  if(!validProjectLesson(lesson,project.id)||lessonIds.has(lesson.id))
    throw Error('La copia contiene memoria ajena o registros de aprendizaje inválidos.');
   lessonIds.add(lesson.id);
  }
  const proposalIds=new Set();
  for(const proposal of manifest.proposals){
-  if(!proposal||typeof proposal.id!=='string'||!proposal.id||proposal.projectId!==project.id||proposalIds.has(proposal.id))
+  if(!validProjectProposal(proposal)||proposal.projectId!==project.id||proposalIds.has(proposal.id))
    throw Error('La copia contiene propuestas ajenas o registros inválidos.');
   proposalIds.add(proposal.id);
  }
@@ -574,6 +622,10 @@ export async function restoreProjectBackup(input,parsedEntries=null,{allowUpdate
    if(old&&!sameRecord(old,row))throw Error('Una propuesta existente no coincide con la copia. No se modificó nada.');
    if(!old)proposalAdds.push(row);
   }
+  const projectLessonCount=lessons.filter(x=>x?.scope==='project'&&x.projectId===original.id).length;
+  const projectProposalCount=proposals.filter(x=>x?.projectId===original.id).length;
+  if(lessons.length+lessonAdds.length>500||projectLessonCount+lessonAdds.length>150)throw Error('La recuperación superaría el límite global de memoria o el límite por proyecto. No se modificó nada.');
+  if(proposals.length+proposalAdds.length>500||projectProposalCount+proposalAdds.length>150)throw Error('La recuperación superaría el límite global de propuestas o el límite por proyecto. No se modificó nada.');
   for(const [hash,content] of Object.entries(verified.blobs)){
    const old=await o.blobs.get(hash);
    if(old){
@@ -676,12 +728,13 @@ export async function confirmAnyBackup(pid,input){
 
 // Combina archivos nuevos con los de la última versión sin sobrescrituras silenciosas: rechaza repetidos y colisiones de mayúsculas/minúsculas;
 // informa de qué se añade, qué se reemplaza y qué no cambia. inc = [[nombre, Uint8Array], …]
+const sameBytes=(a,b)=>a instanceof Uint8Array&&b instanceof Uint8Array&&a.length===b.length&&a.every((value,index)=>value===b[index]);
 export async function mergeFiles(base,inc){const files=nul(),idx=new Map(),seen=new Map(),added=[],replaced=[],unchanged=[];
  for(const p in base){files[p]=base[p];idx.set(keyOf(p),p)}
  for(const[name,b]of inc){checkPath(name);if(!(b instanceof Uint8Array))throw Error('Contenido no válido: '+name);const k=keyOf(name);
   if(seen.has(k))throw Error(`Nombre repetido en la selección: «${seen.get(k)}» y «${name}»`);seen.set(k,name);
   const ex=idx.get(k);if(ex!==undefined&&ex!==name)throw Error(`«${name}» solo se diferencia en mayúsculas/minúsculas de «${ex}», que ya está en el proyecto. Renombra uno de los dos.`);
-  if(ex===undefined)added.push(name);else if(await sha(files[ex])===await sha(b)){unchanged.push(name);continue}else replaced.push(name);
+  if(ex===undefined)added.push(name);else if(sameBytes(files[ex],b)){unchanged.push(name);continue}else replaced.push(name);
   files[name]=b}
  return{files,added,replaced,unchanged}}
 // Importación externa: proyecto, blobs y primera versión se confirman en UNA transacción.

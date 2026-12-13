@@ -10,7 +10,19 @@ test('rechaza orígenes distintos del permitido',async()=>{const r=await createG
 test('requiere identidad Access y correo autorizado exacto',async()=>{const h=createGateway(),p={task:'general',provider:'openai',messages};assert.equal((await h(request(p),env,{})).status,401);assert.equal((await h(request(p),env,identity('intruder@example.com'))).status,401)});
 test('rechaza métodos distintos de POST',async()=>{assert.equal((await createGateway()(request({}, {method:'GET'}),env,identity('owner@example.com'))).status,405)});
 test('rechaza proveedor que no corresponde a la ruta',async()=>{let n=0;const r=await createGateway({fetcher:async()=>{n++;throw Error('unexpected')}})(request({task:'analysis',provider:'unknown-provider',messages}),env,identity('owner@example.com'));assert.equal(r.status,400);assert.equal(n,0)});
-test('rechaza mensajes fuera de contrato y cuerpos extensos',async()=>{const h=createGateway();assert.equal((await h(request({task:'general',provider:'openai',messages:[{role:'tool',content:'bad'}]}),env,identity('owner@example.com'))).status,400);assert.equal((await h(request({task:'general',provider:'openai',messages:[{role:'user',content:'x'.repeat(33000)}]}),env,identity('owner@example.com'))).status,400)});
+test('limita un cuerpo de solicitud en streaming aunque no declare Content-Length',async()=>{
+ const stream=new ReadableStream({start(controller){controller.enqueue(new TextEncoder().encode(' '.repeat(32001)));controller.close()}});
+ const req=new Request('https://gateway.example/api/consult',{method:'POST',headers:{origin:env.ALLOWED_ORIGIN,'content-type':'application/json'},body:stream,duplex:'half'});
+ const r=await createGateway()(req,env,identity('owner@example.com'));assert.equal(r.status,413);
+});
+
+test('limita el cuerpo JSON de respuesta del proveedor antes de parsearlo',async()=>{
+ const h=createGateway({fetcher:async()=>new Response(' '.repeat(256*1024+1))});
+ const r=await h(request({task:'general',provider:'openai',messages}),env,identity('owner@example.com'));
+ assert.equal(r.status,502);assert.match((await r.json()).error,/Cuerpo demasiado extenso/i);
+});
+
+test('rechaza mensajes fuera de contrato y cuerpos extensos',async()=>{const h=createGateway();assert.equal((await h(request({task:'general',provider:'openai',messages:[{role:'tool',content:'bad'}]}),env,identity('owner@example.com'))).status,400);assert.equal((await h(request({task:'general',provider:'openai',messages:[{role:'user',content:'x'.repeat(33000)}]}),env,identity('owner@example.com'))).status,413)});
 test('OpenAI usa endpoint fijo y secreto de servidor',async()=>{let c;const h=createGateway({fetcher:async(url,options)=>{c={url,options};return new Response(JSON.stringify({choices:[{message:{content:'respuesta segura'}}]}))}});const r=await h(request({task:'general',provider:'openai',messages}),env,identity('owner@example.com'));assert.equal(r.status,200);assert.equal((await r.json()).content,'respuesta segura');assert.equal(c.url,'https://api.openai.com/v1/chat/completions');assert.equal(c.options.headers.authorization,'Bearer '+env.OPENAI_API_KEY)});
 test('Claude adapta system a campo Anthropic',async()=>{let c;const h=createGateway({fetcher:async(url,options)=>{c={url,body:JSON.parse(options.body)};return new Response(JSON.stringify({content:[{type:'text',text:'Claude respuesta'}]}))}});const r=await h(request({task:'analysis',provider:'claude',messages}),env,identity('owner@example.com'));assert.equal(r.status,200);assert.equal((await r.json()).content,'Claude respuesta');assert.equal(c.url,'https://api.anthropic.com/v1/messages');assert.equal(c.body.system,'Eres un revisor seguro');assert.equal(c.body.messages[0].role,'user')});
 test('DeepSeek usa endpoint fijo e ignora URL del cliente',async()=>{let target;const h=createGateway({fetcher:async(url)=>{target=url;return new Response(JSON.stringify({choices:[{message:{content:'DeepSeek respuesta'}}]}))}});const r=await h(request({task:'code',provider:'deepseek',messages,url:'https://evil.example'}),env,identity('owner@example.com'));assert.equal(r.status,200);assert.equal(target,'https://api.deepseek.com/chat/completions')});

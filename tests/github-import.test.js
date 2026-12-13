@@ -13,7 +13,7 @@ beforeEach(()=>db.use(db.TEMP+crypto.randomUUID()));
 afterEach(async()=>{db.inject(0);await db.drop()});
 const bytes=value=>new TextEncoder().encode(value);
 const gitSha=value=>createHash('sha1').update(Buffer.concat([Buffer.from('blob '+Buffer.byteLength(value)+'\0'),Buffer.from(value)])).digest('hex');
-const response=(data,{status=200}={})=>({ok:status>=200&&status<300,status,json:async()=>data,arrayBuffer:async()=>Buffer.from(data).buffer});
+const response=(data,{status=200}={})=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json'}});
 const rawResponse=value=>({ok:true,status:200,headers:new Headers(),body:new ReadableStream({start(controller){controller.enqueue(new Uint8Array(Buffer.from(value)));controller.close()}})});
 const entry=(path,value,mode='100644')=>({path,type:'blob',mode,size:bytes(value).length,sha:gitSha(value)});
 const makeFetch=(files,{truncated=false,extra=[],remoteCommitSha=commitSha,remoteTreeSha=treeSha,ref='main'}={})=>{
@@ -50,6 +50,12 @@ test('informa las fases y el avance de descarga sin alterar el resultado de impo
  assert.deepEqual(events.map(event=>event.phase),['resolving','tree','downloading','downloading','downloading']);
  assert.equal(events.at(-1).completed,2);assert.equal(events.at(-1).total,2);
  assert.equal(result.fileCount,2);
+});
+
+test('limita la lectura del JSON de metadatos de GitHub antes de parsearlo',async()=>{
+ const{fetchImpl}=makeFetch([{path:'README.md',content:'hello'}]);
+ const oversized=async(url,options)=>url===base+'/commits/main'?new Response(new ReadableStream({start(controller){for(let i=0;i<81;i++)controller.enqueue(new Uint8Array(65536));controller.close()}}),{status:200}):fetchImpl(url,options);
+ await assert.rejects(fetchGitHubProject({owner,repo,fetchImpl:oversized}),/respuesta demasiado extensa/i);
 });
 
 test('rechaza árbol truncado sin descargar ni importar archivos',async()=>{

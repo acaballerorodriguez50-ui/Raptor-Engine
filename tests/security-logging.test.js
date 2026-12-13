@@ -20,6 +20,13 @@ test('redactSecrets conserva texto normal y oculta credenciales conocidas',()=>{
  assert.match(result.value,/REDACTADO/);
 });
 
+test('logs devuelve cero filas para cero o límites inválidos y solo lee los últimos eventos en orden cronológico',async()=>{
+ for(let i=1;i<=4;i++)await log('info','evento '+i);
+ assert.deepEqual(await logs(0),[]);
+ assert.deepEqual(await logs(-1),[]);
+ assert.deepEqual((await logs(2)).map(x=>x.m),['evento 3','evento 4']);
+});
+
 test('vcs.log redacta secretos antes de persistirlos en IndexedDB',async()=>{
  const github='ghp_abcdefghijklmnopqrstuvwxyz1234567890';
  const api='AbCdEfGh1234567890';
