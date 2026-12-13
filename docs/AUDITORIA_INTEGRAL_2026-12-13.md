@@ -33,4 +33,4 @@ El historial completo se conserva en `docs/REGISTRO_DEFECTOS_RAPTOR.md`.
 
 ## Gobernanza
 
-No se modificó `main`, no se fusionó ni se publicó producción. La rama solo se considera validada tras CI completa. La prueba física Android de los cambios de interfaz/flujo sigue correspondiendo al usuario.
+No se modificó `main`, no se fusionó ni se publicó producción. CI run `49174286486`: sintaxis superada, **535/535 pruebas** (0 fallos, 0 omitidas) y preparación Cloudflare Pages superada. No se publicó producción. La prueba física Android de los cambios nuevos de interfaz/flujo sigue correspondiendo al usuario.
