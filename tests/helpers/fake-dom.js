@@ -34,8 +34,9 @@ export function makeDoc(ids) {
   };
   doc.addEventListener = (type, fn) => { (doc.listeners[type] ||= []).push(fn); };
   doc.fire = (type, event) => (doc.listeners[type] || []).forEach(fn => fn(event));
-  for (const id of ids) { doc.byId[id] = new El(doc, 'div'); doc.byId[id].id = id; }
-  for (const id of ['chatWorkspace', 'chatDrawer', 'chatBackdrop', 'chatWorkspaceToggle']) doc.byId[id].hidden = true;
+  const dynamicWorkspaceIds = new Set(['chatWorkspace','chatWorkspaceTitle','chatWorkspaceBody','chatWorkspaceActions','chatWorkspaceToggle','chatWorkspaceClose']);
+  for (const id of ids) if (!dynamicWorkspaceIds.has(id)) { doc.byId[id] = new El(doc, 'div'); doc.byId[id].id = id; }
+  for (const id of ['chatDrawer', 'chatBackdrop']) doc.byId[id].hidden = true;
   const nav = doc.byId.chatDrawer;
   for (const target of ['projects', 'settings', 'logs', 'tools']) { const b = new El(doc, 'button'); b.dataset.chatNav = target; nav.append(b); }
   return doc;
