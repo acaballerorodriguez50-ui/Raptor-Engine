@@ -541,3 +541,26 @@ body:has(#chatScreen:not([hidden])) .chat-screen::before{display:none}
 @media(prefers-reduced-motion:reduce){
   body:has(#chatScreen:not([hidden])) .chat-composer{transition:none}
 }
+
+
+/* Iconos funcionales y estados reales de Safyr en el chat. */
+.drawer-icon svg{width:21px;height:21px;display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.chat-wait{display:flex;align-items:flex-start;gap:10px;border-color:var(--safyr-titanium-line);background:rgba(23,36,58,.58)}
+.chat-state-icon{display:inline-grid;place-items:center;flex:0 0 27px;width:27px;height:27px;margin-top:1px;border:1px solid var(--safyr-sapphire-line);border-radius:9px;color:var(--safyr-sapphire-hi);font-size:18px;line-height:1;font-weight:700}
+.chat-state-label{flex:1;min-width:0;color:var(--safyr-silver);font-size:14px;line-height:1.55}
+.chat-wait[data-safyr="analyzing"] .chat-state-icon{animation:safyr-analyze 1.8s ease-in-out infinite}
+.chat-wait[data-safyr="replying"] .chat-state-icon{animation:safyr-writing .9s ease-in-out infinite alternate}
+.chat-wait[data-safyr="processing"] .chat-state-icon{animation:safyr-process 3.2s linear infinite}
+.chat-wait[data-safyr="preparing"] .chat-state-icon{animation:safyr-prepare 1.4s ease-in-out infinite}
+.chat-wait[data-safyr="reading"] .chat-state-icon{animation:safyr-reading 1.2s ease-in-out infinite}
+.chat-wait[data-safyr="switching"] .chat-state-icon{animation:safyr-switch .9s ease-in-out infinite alternate}
+.chat-state-complete{border-color:rgba(95,190,150,.35);color:#82d5ad;animation:safyr-complete .35s ease-out both}
+.chat-state-error{border-color:rgba(238,130,130,.45);color:#f08c8c}
+@keyframes safyr-analyze{0%,100%{transform:rotate(-8deg) scale(.96);opacity:.72}50%{transform:rotate(8deg) scale(1.06);opacity:1}}
+@keyframes safyr-writing{from{transform:translateY(1px) rotate(-7deg);opacity:.65}to{transform:translateY(-2px) rotate(7deg);opacity:1}}
+@keyframes safyr-process{to{transform:rotate(360deg)}}
+@keyframes safyr-prepare{0%,100%{transform:scale(.94);opacity:.7}50%{transform:scale(1.08);opacity:1}}
+@keyframes safyr-reading{0%,100%{opacity:.55;transform:translateY(0)}50%{opacity:1;transform:translateY(-2px)}}
+@keyframes safyr-switch{from{transform:translateX(-2px)}to{transform:translateX(2px)}}
+@keyframes safyr-complete{from{transform:scale(.72);opacity:.35}to{transform:scale(1);opacity:1}}
+@media(prefers-reduced-motion:reduce){.chat-wait .chat-state-icon,.chat-state-complete{animation:none!important}}
