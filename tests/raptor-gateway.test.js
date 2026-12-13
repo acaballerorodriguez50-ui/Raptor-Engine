@@ -19,7 +19,7 @@ test('limita un cuerpo de solicitud en streaming aunque no declare Content-Lengt
 test('limita el cuerpo JSON de respuesta del proveedor antes de parsearlo',async()=>{
  const h=createGateway({fetcher:async()=>new Response(' '.repeat(256*1024+1))});
  const r=await h(request({task:'general',provider:'openai',messages}),env,identity('owner@example.com'));
- assert.equal(r.status,502);assert.match((await r.json()).error,/Respuesta|consulta/i);
+ assert.equal(r.status,502);assert.match((await r.json()).error,/Cuerpo demasiado extenso/i);
 });
 
 test('rechaza mensajes fuera de contrato y cuerpos extensos',async()=>{const h=createGateway();assert.equal((await h(request({task:'general',provider:'openai',messages:[{role:'tool',content:'bad'}]}),env,identity('owner@example.com'))).status,400);assert.equal((await h(request({task:'general',provider:'openai',messages:[{role:'user',content:'x'.repeat(33000)}]}),env,identity('owner@example.com'))).status,413)});
