@@ -409,3 +409,53 @@ body:has(#chatScreen:not([hidden])) #chatWorkspaceToggle{
   background:#202c3b;color:#cbd5e1;font-size:12px;
 }
 body:has(#chatScreen:not([hidden])) #chatWorkspaceToggle[hidden]{display:none!important}
+
+
+/* Cada resultado estructurado conserva su lugar dentro de la respuesta que lo generó. */
+body:has(#chatScreen:not([hidden])) .chat-workspace{
+  display:block;width:100%;max-width:100%;max-height:none;min-width:0;
+  margin:12px 0 0;padding:0;overflow:visible;
+  border:0;border-radius:0;background:transparent;color:inherit;box-shadow:none;
+}
+body:has(#chatScreen:not([hidden])) .chat-workspace[hidden]{display:none!important}
+body:has(#chatScreen:not([hidden])) .chat-ws-head{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  margin:0 0 8px;padding:0 0 7px;border-bottom:1px solid #aeb9c633;
+}
+body:has(#chatScreen:not([hidden])) .chat-ws-head h2{
+  margin:0;color:#dce3ea;font-size:14px;font-weight:700;letter-spacing:.01em;
+}
+body:has(#chatScreen:not([hidden])) #chatWorkspaceClose{display:none}
+body:has(#chatScreen:not([hidden])) .chat-ws-body,
+body:has(#chatScreen:not([hidden])) .chat-ws-actions{width:100%;min-width:0}
+body:has(#chatScreen:not([hidden])) .chat-ws-meta{
+  margin:12px 0 5px;color:#9bbcff;font-size:12px;font-weight:750;letter-spacing:.035em;
+}
+body:has(#chatScreen:not([hidden])) .chat-ws-note,
+body:has(#chatScreen:not([hidden])) .chat-cap{
+  margin:5px 0;color:#c5ced8;font-size:14px;line-height:1.6;
+}
+body:has(#chatScreen:not([hidden])) .chat-cap-off{color:#aeb9c6}
+body:has(#chatScreen:not([hidden])) .chat-file{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
+  gap:9px;margin:7px 0;padding:8px 0;border-bottom:1px solid #aeb9c622;
+}
+body:has(#chatScreen:not([hidden])) .chat-diff{
+  margin:3px 0;padding:4px 8px;border-left:2px solid #64748b;
+  border-radius:0 5px 5px 0;background:#182333;font-size:12px;
+}
+body:has(#chatScreen:not([hidden])) .chat-code{
+  max-height:min(48dvh,520px);margin:10px 0;padding:12px;
+  border:1px solid #aeb9c633;border-radius:10px;background:#111c2b;
+  color:#dce3ea;font-size:12px;
+}
+body:has(#chatScreen:not([hidden])) .chat-workspace select,
+body:has(#chatScreen:not([hidden])) .chat-workspace textarea{
+  width:100%;max-width:100%;border:1px solid #7d8da0;border-radius:10px;
+  background:#17243a;color:#e4e9ef;
+}
+body:has(#chatScreen:not([hidden])) .chat-workspace-toggle{
+  display:inline-flex;align-self:flex-start;min-height:32px;margin:10px 0 0;
+  padding:5px 12px;border:1px solid #8da0b766;border-radius:18px;
+  background:#202c3b;color:#cbd5e1;font-size:12px;
+}
