@@ -175,3 +175,17 @@ test('el estado de éxito del módulo de aprendizaje conserva su color semántic
   assert.equal(/sapphire/.test(r), false, 'el azul zafiro queda reservado a acciones, selección e interacción');
   assert.ok(ratio(token('safyr-pearl'), '#10231f') >= 4.5);
 });
+
+test('todos los mensajes de Raptor, incluida la ayuda, comparten presentación sin burbuja; solo el usuario usa burbuja', () => {
+  assert.match(css, /\.chat-msg\.chat-assistant\.chat-done\{[\s\S]*?background:transparent;color:#e4e9ef;box-shadow:none/);
+  assert.match(css, /\.chat-msg\.chat-assistant\.chat-done\{[\s\S]*?border:0;border-radius:0/);
+  assert.match(css, /\.chat-capabilities\{[\s\S]*?background:transparent/);
+  assert.match(css, /\.chat-user\{align-self:flex-end/);
+});
+
+test('el compositor inferior usa superficie plateada, mantiene el botón compacto y respeta el teclado móvil', () => {
+  assert.match(css, /\.chat-composer\{[\s\S]*?border-radius:28px/);
+  assert.match(css, /\.chat-composer textarea\{[\s\S]*?max-height:min\(24dvh,176px\)/);
+  assert.match(css, /\.chat-composer \.primary\{[\s\S]*?border-radius:50%/);
+  assert.match(css, /@media\(prefers-reduced-motion:reduce\)[\s\S]*?\.chat-composer/);
+});
