@@ -125,10 +125,17 @@ export function describeCapabilities({ externalReady = false } = {}) {
   });
 }
 
-const HELP_TEXT = 'Ahora mismo trabajo sin IA externa: reconozco órdenes concretas y uso las herramientas reales de Raptor.\n\n' +
-  '• «analiza el proyecto»\n• «muestra los archivos» o «abre index.html»\n• «muestra las versiones»\n• «restaura la versión 2»\n' +
-  '• «crea un juego de carreras llamado "Turbo"» o «programa de inventario con campos: producto, cantidad»\n• «quiero modificar index.html» (ves la diferencia y tú apruebas)\n• «abre el proyecto Nombre»\n\n' +
-  'No guardo nada sin tu aprobación y no ejecuto los programas que se crean.';
+const HELP_TEXT = '¡Claro! Te explico qué puedes hacer conmigo.\n\n' +
+  'Puedo ayudarte a revisar un proyecto, consultar sus archivos, comprobar su estado y ver el historial de versiones. También puedo recuperar una versión anterior si confirmas la operación.\n\n' +
+  'Si quieres crear algo, puedo preparar archivos mediante las plantillas disponibles. Si necesitas modificar un archivo existente, primero te mostraré la propuesta para que revises los cambios y decidas si los apruebas.\n\n' +
+  'Por ejemplo, puedes decirme:\n' +
+  '• «Analiza el proyecto» para revisar su estado.\n' +
+  '• «Muestra los archivos» para consultar su contenido y estructura.\n' +
+  '• «Muestra las versiones» para ver el historial.\n' +
+  '• «Crea un juego de carreras llamado Turbo» para iniciar una creación con las plantillas disponibles.\n' +
+  '• «Quiero modificar index.html» para preparar un cambio revisable.\n\n' +
+  'Una limitación importante: todavía no tengo conectada una IA externa. Por eso no puedo responder cualquier pregunta ni generar código libre como lo haría ChatGPT o Claude. Sí puedo ejecutar las funciones concretas que te acabo de explicar.\n\n' +
+  'No guardo cambios sin tu aprobación. ¿Qué te gustaría hacer primero?';
 
 export function createChatEngine(tools = {}) {
   let pendingRestore = null, working = false;
@@ -145,7 +152,7 @@ export function createChatEngine(tools = {}) {
   const handlers = {
     empty: async () => reply('Escribe qué quieres hacer. Si dudas, pregunta «ayuda».'),
     greeting: async () => reply('Hola. Soy Raptor. Pregunta «ayuda» para ver lo que sé hacer ahora mismo.'),
-    help: async () => reply(HELP_TEXT, { view: { kind: 'capabilities', capabilities: describeCapabilities({ externalReady: tools.externalReady === true }) } }),
+    help: async () => reply(HELP_TEXT),
     unknown: async () => reply('Todavía no entiendo esa petición. Mi razonamiento local es determinista y la IA externa no está conectada, así que solo reconozco órdenes concretas. Pregunta «ayuda» para ver ejemplos.'),
     projects: async () => {
       const projects = await need('listProjects')();
