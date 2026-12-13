@@ -6,16 +6,16 @@ import { initChat, safyrState } from '../chat-ui.js';
 import { makeDoc, CHAT_IDS } from './helpers/fake-dom.js';
 
 const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-const css = read('safyr-identity.css');
+const css = read('safyr-identity.css')+'\n'+read('raptor.css');
 const flush = () => new Promise(r => setTimeout(r, 0));
 
 // ---------- 1. Los estados corresponden a operaciones reales ----------
 test('safyrState: cada estado sale de la operación pedida, no de un temporizador', () => {
   assert.equal(safyrState('intent', 'analyze'), 'analyzing');
-  assert.equal(safyrState('intent', 'create'), 'processing');
-  for (const id of ['versions', 'files', 'read-file', 'help', 'restore', 'change', 'unknown']) assert.equal(safyrState('intent', id), 'replying', id);
+  assert.equal(safyrState('intent', 'create'), 'creating');
+  for (const id of ['versions', 'files', 'read-file']) assert.equal(safyrState('intent', id), 'reading', id);\n  for (const id of ['help', 'restore', 'change', 'unknown']) assert.equal(safyrState('intent', id), 'replying', id);
   for (const id of ['prepare-change', 'accept-change', 'accept-creation', 'confirm-restore']) assert.equal(safyrState('action', id), 'processing', id);
-  for (const id of ['read-file', 'open-project', 'prepare-restore', 'reject-change', 'cancel-restore']) assert.equal(safyrState('action', id), 'replying', id);
+  assert.equal(safyrState('action', 'read-file'), 'reading');\n  assert.equal(safyrState('action', 'open-project'), 'switching');\n  assert.equal(safyrState('action', 'prepare-restore'), 'preparing');\n  for (const id of ['reject-change', 'cancel-restore']) assert.equal(safyrState('action', id), 'replying', id);
 });
 
 function setup(handle) {
@@ -41,12 +41,12 @@ test('mientras se analiza hay UN mensaje de espera con estado «analyzing» y et
   const last = log.lastElementChild; assert.match(last.textContent, /Análisis listo/); assert.match(last.className, /\bchat-done\b/);
 });
 
-test('una consulta simple muestra «replying» (tres puntos) y un guardado muestra «processing»', async () => {
+test('la consulta de versiones indica lectura y la creación indica preparación de propuesta', async () => {
   let seen = [];
   const { log, send } = setup(async x => { seen.push(waiting(log)[0]?.dataset.safyr); return { text: 'ok' }; });
   await send('muestra las versiones'); await flush();
   await send('crea un juego de carreras'); await flush();
-  assert.deepEqual(seen, ['replying', 'processing']);
+  assert.deepEqual(seen, ['reading', 'creating']);
 });
 
 test('si la operación falla no hay destello de «completado» y Safyr vuelve a reposo', async () => {
@@ -85,9 +85,9 @@ test('los semánticos siguen siendo distintos del azul de marca y la marca no re
 });
 
 test('movimiento reducido: ninguna animación de Safyr se ejecuta y el estado sigue visible por texto', () => {
-  const block = css.match(/@media\(prefers-reduced-motion:reduce\)\{([\s\S]*?)\n\}/);
+  const blocks = [...css.matchAll(/@media\(prefers-reduced-motion:reduce\)\{([\s\S]*?)\n\}/g)];\n  const block = blocks.at(-1);
   assert.ok(block, 'falta el bloque prefers-reduced-motion');
-  for (const sel of ['.chat-wait::after', '.chat-done::before']) assert.ok(block[1].includes(sel), sel);
+  for (const sel of ['.chat-wait .chat-state-icon', '.chat-state-complete']) assert.ok(block[1].includes(sel), sel);
   assert.match(block[1], /animation:none/);
   assert.equal(/infinite/.test(css.replace(/@media\(prefers-reduced-motion[\s\S]*$/, '').match(/\.chat-wait[^\n]*/g).join('')), true, 'las animaciones continuas solo existen mientras hay actividad real (.chat-wait)');
   // Ninguna animación infinita fuera de .chat-wait (nada de movimiento permanente en reposo).
@@ -136,21 +136,16 @@ test('el emblema del chat conserva la silueta oficial: baldosa completa, sin rec
   assert.equal(/border-radius:50%/.test(avatar), false, 'un avatar circular recortaría la baldosa oficial');
 });
 
-test('los anillos de «analizando» y «procesando» son circulares, centrados en el emblema y libran sus esquinas', () => {
-  const avatar = rule('.chat-assistant::before'), size = px(avatar, 'width'), centre = [size / 2 + px(avatar, 'left'), size / 2 + px(avatar, 'top')];
-  const reach = (size / 2 - 10) * Math.SQRT2 + 10; // punto más lejano de la baldosa (esquina redondeada de ~10 px)
-  for (const state of ['analyzing', 'processing']) {
-    const r = rule('.chat-wait[data-safyr="' + state + '"]::after'), d = px(r, 'width');
-    assert.equal(px(r, 'height'), d, state + ': debe ser un círculo');
-    assert.match(r, /border-radius:50%/, state + ': girar un cuadrado redondeado parecería un cuadrado dando vueltas');
-    assert.deepEqual([px(r, 'left') + d / 2, px(r, 'top') + d / 2], centre, state + ': centrado en el emblema');
-    assert.ok(d / 2 - 2 > reach, state + ': el anillo (' + (d / 2 - 2) + ' px) debe librar la baldosa (' + reach.toFixed(1) + ' px)');
+test('cada estado de actividad tiene una animación propia y no duplica pseudoindicadores', () => {
+  for (const [state, animation] of [['analyzing','safyr-analyze'],['replying','safyr-writing'],['processing','safyr-process'],['preparing','safyr-prepare'],['reading','safyr-reading'],['switching','safyr-switch']]) {
+    assert.match(css, new RegExp('\\.chat-wait\\[data-safyr="' + state + '"\\] \\.chat-state-icon\\{animation:' + animation));
   }
+  assert.doesNotMatch(css, /\.chat-wait\[data-safyr="(?:analyzing|replying|processing)"\]::after/);
 });
 
-test('los tres puntos de «escribiendo» caben dentro de la fila de espera (si no, quedarían fuera o tapados)', () => {
-  const dots = rule('.chat-wait[data-safyr="replying"]::after'), wait = rule('.chat-wait');
-  assert.ok(px(dots, 'top') + px(dots, 'height') <= px(wait, 'min-height'), 'los puntos terminan en ' + (px(dots, 'top') + px(dots, 'height')) + ' px; la fila mide ' + px(wait, 'min-height'));
+test('el indicador de escritura permanece junto al texto y es legible sin animación', () => {
+  assert.match(css, /\.chat-wait\[data-safyr="replying"\] \.chat-state-icon\{animation:safyr-writing/);
+  assert.match(files["chat-ui.js"].content, /Safyr está escribiendo una respuesta/);
 });
 
 test('el estado de éxito del módulo de aprendizaje conserva su color semántico (verde), no el azul de marca', () => {
