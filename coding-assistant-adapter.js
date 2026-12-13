@@ -52,7 +52,7 @@ export function createCodingAssistantAdapter({projectId,core,vcs=V}={}){
   if(versionId&&versionId!==snapshot.id)throw Error('El proyecto cambió desde que abriste el asistente. Actualiza los archivos antes de continuar.');
   const unique=[...new Set(paths)];
   if(unique.length>maxFiles)throw Error('El contexto supera el máximo de '+maxFiles+' archivos seleccionados.');
-  const files=typeof vcs.readMany==='function'?await vcs.readMany(snapshot.id,unique):await vcs.read(snapshot.id),selected=[];
+  const files=typeof vcs.readMany==='function'?await vcs.readMany(snapshot.id,unique,{maxBytesPerFile:MAX_FILE_BYTES,maxTotalBytes:MAX_FILE_BYTES*MAX_CONTEXT_FILES}):await vcs.read(snapshot.id),selected=[];
   let remaining=maxChars;
   for(const path of unique){
    if(typeof path!=='string'||!Object.hasOwn(files,path))throw Error('El archivo seleccionado ya no existe: '+String(path));
