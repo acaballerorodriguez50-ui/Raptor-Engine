@@ -40,7 +40,7 @@ test('los módulos del asistente se incluyen en la caché offline versionada',()
  assert.match(worker,/'coding-assistant-adapter\.js'/);
  assert.match(worker,/'coding-assistant-ui\.js'/);
  assert.match(worker,/'repair-workflow\.js'/);
- assert.match(worker,/const VER='0\.3\.3',PFX='oc-dev-',C=PFX\+VER\+'-r29'/);
+ assert.match(worker,/const VER='0\.3\.3',PFX='oc-dev-',C=PFX\+VER\+'-r34'/);
 });
 test('la navegación mantiene una sola sección abierta y admite teclado',()=>{
   assert.match(controller,/for\(const item of panels\)item\.open=item===panel/);
@@ -164,6 +164,14 @@ test('la cabecera refleja la sección actual y el proyecto abierto',()=>{
   assert.match(html,/id="sectionLabel"[^>]*>Chat</);
   assert.ok(app.includes("$('sectionLabel').textContent=ss.name"));
   assert.match(app,/label\.textContent=v==='chat'\?'Chat':v==='home'\?'Mis proyectos'/);
+});
+
+test('el menú usa iconos lineales vinculados a las funciones actuales y el chat distingue estados',()=>{
+  for(const label of ['Chat','Mis proyectos','Trabajo del proyecto','Historial de versiones','Registro de actividad','Herramientas y diagnóstico','Configuración','Nueva conversación'])assert.ok(html.includes(label));
+  assert.ok((html.match(/class="drawer-icon" aria-hidden="true"><svg/g)||[]).length>=8);
+  assert.match(cssFallback,/\.chat-wait\[data-safyr="analyzing"\].*safyr-analyze/);
+  assert.match(cssFallback,/\.chat-wait\[data-safyr="replying"\].*safyr-writing/);
+  assert.match(cssFallback,/prefers-reduced-motion:reduce\).*chat-wait/);
 });
 
 test('la navegación principal es un panel lateral y no existe barra inferior',()=>{
