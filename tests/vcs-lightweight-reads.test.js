@@ -30,6 +30,11 @@ test('inspectFiles verifica blobs uno a uno y devuelve metadatos sin retener el 
  assert.equal(inventory.find(x=>x.path==='src/app.js').validUtf8,true);
  assert.equal(inventory.find(x=>x.path==='assets/raw.bin').binary,true);
  assert.equal(inventory.find(x=>x.path==='data/invalid.txt').validUtf8,false);
+ const large=await commit(project.id,{'large.txt':enc.encode('L'.repeat(1024*1024+1))},'large','dev',saved.id);
+ const skipped=await inspectFiles(large.id);
+ assert.equal(skipped[0].validUtf8,null);
+ assert.equal(skipped[0].integrity,'not-verified-large');
+ await assert.rejects(readMany(large.id,['large.txt'],{maxBytesPerFile:1024*1024,maxTotalBytes:4*1024*1024}),/superan el límite/i);
 });
 
 test('readMany consulta y verifica únicamente los archivos seleccionados',async()=>{
