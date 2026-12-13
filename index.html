@@ -1,9 +1,9 @@
 <!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101519">
-<link rel="manifest" href="manifest.json"><link rel="icon" type="image/svg+xml" href="raptor-predator-core.svg"><meta name="color-scheme" content="dark"><title>Raptor Engine</title><link rel="stylesheet" href="raptor.css"><link rel="stylesheet" href="raptor-predator-core.css"></head><body class="welcome-active">
+<link rel="manifest" href="manifest.json"><link rel="icon" type="image/svg+xml" href="raptor-predator-core.svg"><meta name="color-scheme" content="dark"><title>Raptor Engine</title><link rel="stylesheet" href="raptor.css"><link rel="stylesheet" href="raptor-predator-core.css"><link rel="stylesheet" href="safyr-identity.css"></head><body class="welcome-active">
 <section id="predatorWelcome" class="predator-welcome" aria-label="Bienvenida a Raptor Engine" aria-live="polite">
  <button id="welcomeSkip" class="welcome-skip" type="button" aria-label="Entrar ahora">Entrar</button>
  <div class="welcome-stage">
-  <img class="welcome-emblem" src="raptor-predator-core.svg" alt="">
+  <img class="welcome-emblem" src="safyr-emblem-192.webp" alt="">
   <div class="welcome-copy">
    <p class="welcome-kicker">TU TALLER DIGITAL</p>
    <h2>Piensa en grande. Trabaja con calma. Construye algo extraordinario.</h2>
@@ -13,14 +13,33 @@
  </div>
  <div class="welcome-progress" aria-hidden="true"><span></span></div>
 </section>
-<header class="app-header"><div class="brand-block"><h1>Raptor Engine</h1><small id="sectionLabel" class="section-label">Mis proyectos</small><small id="net"></small></div><button id="menuToggle" class="menu-toggle" type="button" aria-label="Abrir menú general" aria-expanded="false" aria-controls="globalMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></header>
+<header class="app-header"><div class="brand-block"><h1>Raptor Engine</h1><small id="sectionLabel" class="section-label">Chat</small><small id="net"></small></div><button id="menuToggle" class="menu-toggle" type="button" aria-label="Abrir menú general" aria-expanded="false" aria-controls="globalMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></header>
 <nav id="globalMenu" class="global-menu" aria-label="Menú general" hidden><button id="settingsOpen" type="button">Configuración</button><button id="logsOpen" type="button">Registro de actividad</button></nav>
 <div id="up"></div>
 <section id="ghImportProgress" class="import-progress" hidden role="status" aria-live="polite" aria-atomic="true"><strong id="ghImportTitle">Preparando importación</strong><p id="ghImportDetail">Raptor está preparando la conexión con GitHub.</p><button class="big primary" id="ghCancelTop" type="button">Cancelar importación</button></section>
 <section id="msgs" aria-live="polite" hidden><pre id="out"></pre><button class="sm" id="msgX">Cerrar mensaje</button></section>
 <section id="backupProgress" class="import-progress" hidden role="status" aria-live="polite" aria-atomic="true"><strong id="backupProgressTitle">Preparando copia</strong><p id="backupProgressDetail">Raptor está preparando la operación.</p><button class="big primary" id="backupCancel" type="button">Cancelar operación</button></section>
 
-<main id="home">
+<main id="chatScreen" class="chat-screen">
+ <div class="chat-top">
+  <button id="chatDrawerOpen" class="sm" type="button" aria-expanded="false" aria-controls="chatDrawer">☰ Opciones</button>
+  <span id="chatProject" class="chat-project">Sin proyecto activo</span>
+  <button id="chatWorkspaceToggle" class="sm" type="button" aria-expanded="false" aria-controls="chatWorkspace" hidden>Espacio de trabajo</button>
+ </div>
+ <section id="chatLog" class="chat-log" role="log" aria-live="polite" aria-label="Conversación con Raptor"></section>
+ <section id="chatWorkspace" class="chat-workspace" aria-label="Espacio de trabajo" hidden>
+  <div class="chat-ws-head"><h2 id="chatWorkspaceTitle">Espacio de trabajo</h2><button id="chatWorkspaceClose" class="sm" type="button">Ocultar</button></div>
+  <div id="chatWorkspaceBody" class="chat-ws-body"></div>
+  <div id="chatWorkspaceActions" class="chat-ws-actions"></div>
+ </section>
+ <div class="chat-composer">
+  <label for="chatInput" class="chat-sr">Mensaje para Raptor</label>
+  <textarea id="chatInput" rows="2" maxlength="1000" placeholder="Escribe aquí. Por ejemplo: analiza el proyecto" autocomplete="off" enterkeyhint="send"></textarea>
+  <button id="chatSend" class="big primary" type="button">Enviar</button>
+ </div>
+</main>
+
+<main id="home" hidden>
  <section id="healthStatus" class="health-status" aria-live="polite" aria-atomic="true" hidden><div><h2>Estado de Raptor</h2><p id="healthSummary"></p><p id="healthDetail" class="hint"></p></div><button id="healthRunNow" class="sm" type="button">Comprobar ahora</button></section>
  <div class="projects-heading"><h2>MIS PROYECTOS</h2><p class="hint">Tus proyectos, cada uno con sus propios archivos y versiones.</p></div>
  <p class="project-section-label">ÚLTIMO PROYECTO TRABAJADO</p>
@@ -50,7 +69,7 @@
 <main id="toolsScreen" hidden>
  <section class="command-hero" aria-label="Centro de inicio">
   <div class="command-copy"><p class="command-kicker">PREDATOR DEVELOPMENT SYSTEM</p><h2>DREAM<span>.</span> BUILD<span>.</span></h2><p>Tu centro de creación. Proyectos organizados, trabajo protegido y herramientas a tu alcance.</p></div>
-  <img src="raptor-predator-core.svg" alt="" aria-hidden="true">
+  <img src="safyr-emblem-192.webp" alt="" aria-hidden="true">
  </section>
  <h2>Inicio</h2>
  <p class="hint">Comprobaciones generales y estado de Raptor Engine.</p>
@@ -143,6 +162,20 @@
    </details>
 
   </section>
+  <section id="forgePanel" class="coding-assistant" aria-label="Forja">
+   <div class="coding-assistant-heading"><strong>Forja</strong><span>Plantillas sin conexión</span></div>
+   <p class="hint">Describe el programa o juego que quieres. Raptor prepara un archivo nuevo a partir de una plantilla local, te lo muestra y no guarda nada hasta que lo aceptes. No usa Internet ni claves de API, y no ejecuta el resultado.</p>
+   <label for="forgeInput"><b>Qué quieres crear</b></label>
+   <textarea id="forgeInput" rows="3" maxlength="2000" placeholder="Ej: juego de carreras de 5 vueltas, azul, llamado &quot;Turbo&quot;&#10;Ej: programa de inventario con campos: producto, cantidad, precio"></textarea>
+   <button class="big primary" id="forgePrepare" type="button">Preparar propuesta</button>
+   <section id="forgeReview" hidden>
+    <h3>Revisión de la propuesta</h3>
+    <p class="hint" id="forgeMeta"></p>
+    <pre id="forgeSource" class="coding-assistant-output"></pre>
+    <button class="big primary" id="forgeAccept" type="button">Aceptar y guardar como nueva versión</button>
+    <button class="big" id="forgeReject" type="button">Rechazar propuesta</button>
+   </section>
+  </section>
  </details>
  <details id="workspaceAnalysis" class="workspace-group" data-workspace-panel="analysis">
   <summary>Análisis y aprendizaje</summary>
@@ -180,8 +213,22 @@
  </nav>
  <input id="fi" type="file" multiple hidden><input id="backupInput" type="file" accept=".zip,application/zip,application/x-zip-compressed" hidden>
 </main>
+<div id="chatBackdrop" class="chat-backdrop" hidden></div>
+<aside id="chatDrawer" class="chat-drawer" aria-label="Opciones de Raptor" hidden>
+ <div class="chat-drawer-head"><h2>Opciones</h2><button id="chatDrawerClose" class="sm" type="button">Cerrar</button></div>
+ <section><h3>Proyecto activo</h3><p id="chatDrawerProject" class="hint">Ninguno.</p></section>
+ <section id="chatDrawerCaps" aria-label="Capacidades"></section>
+ <section class="chat-drawer-nav">
+  <button class="big" type="button" data-chat-nav="projects">Mis proyectos</button>
+  <button class="big" type="button" data-chat-nav="settings">Configuración</button>
+  <button class="big" type="button" data-chat-nav="logs">Registro de actividad</button>
+  <button class="big" type="button" data-chat-nav="tools">Autodiagnóstico</button>
+  <button class="big" id="chatNew" type="button">Nueva conversación</button>
+ </section>
+</aside>
 <nav id="bottomNav" aria-label="Navegación principal">
- <button id="navTools" type="button" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5 12 3.5l8.5 7M5.5 9.5v10h13v-10M9.5 19.5v-6h5v6"/></svg><span>Inicio</span></button>
- <button id="navProjects" type="button" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5h7l2 2h8v10h-17zM3.5 7.5v-2h7l2 2"/></svg><span>Proyectos</span></button>
+ <button id="navChat" type="button" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5h15v10h-8l-4.5 3.5v-3.5h-2.5z"/></svg><span>Chat</span></button>
+  <button id="navTools" type="button" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5 12 3.5l8.5 7M5.5 9.5v10h13v-10M9.5 19.5v-6h5v6"/></svg><span>Inicio</span></button>
+ <button id="navProjects" type="button" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5h7l2 2h8v10h-17zM3.5 7.5v-2h7l2 2"/></svg><span>Proyectos</span></button>
 </nav>
 <script type="module" src="welcome.js"></script><script type="module" src="workspace-ui.js"></script><script type="module" src="app.js"></script></body></html>

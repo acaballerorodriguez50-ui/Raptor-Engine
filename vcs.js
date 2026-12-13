@@ -111,15 +111,24 @@ export async function commit(pid,files,msg,kind='dev',expectedHeadId=null){
    }catch(rollbackError){await log('error','falló la reversión de la reparación del contador: '+rollbackError.message)}
   }
   await log('error','commit falló: '+e.message);throw e}}
-export async function read(sid){const s=await db.get('snaps',sid);if(!s)throw Error('Versión inexistente');
+// Valida la instantánea y devuelve su árbol (ruta -> huella) SIN leer ningún blob. read(), readPaths() y readOne() comparten esta validación.
+async function checkedTree(sid){const s=await db.get('snaps',sid);if(!s)throw Error('Versión inexistente');
  // Validar la estructura antes de consultar blobs: una instantánea dañada nunca debe guiar una restauración.
  if(!s||typeof s!=='object'||typeof s.pid!=='string'||!s.pid||!Number.isInteger(s.n)||s.n<1||s.id!==s.pid+':'+s.n)throw Error('Metadatos de versión no válidos');
  const tree=s.tree;if(!tree||typeof tree!=='object'||Array.isArray(tree)||Object.getPrototypeOf(tree)!==Object.prototype&&Object.getPrototypeOf(tree)!==null)throw Error('Árbol de archivos no válido');
  const names=Object.keys(tree);if(!names.length||names.length>LIM.files)throw Error('Número de archivos de la versión no válido');
  for(const p of names){checkPath(p);if(!isHash(tree[p]))throw Error('Huella no válida en el árbol: '+p)}checkCollisions(names);
  if(s.th!==undefined&&(!isHash(s.th)||await th(tree)!==s.th))throw Error('Instantánea manipulada');
+ return{s,tree,names}}
+export async function read(sid){const{tree}=await checkedTree(sid);
  const bl=await db.tx(['blobs'],async o=>{const r=nul();for(const h of new Set(Object.values(tree)))r[h]=await o.blobs.get(h);return r},'readonly'),f=nul();
  for(const[p,h]of Object.entries(tree)){if(!bl[h])throw Error('Falta contenido: '+p);const b=new Uint8Array(bl[h]);if(await sha(b)!==h)throw Error('Archivo dañado: '+p);f[p]=b}return f}
+// Lista las rutas de una versión sin cargar el contenido de ningún archivo (la lista sale del árbol validado).
+export async function readPaths(sid){const{names}=await checkedTree(sid);return names.slice()}
+// Lee y verifica UN solo archivo de una versión: solo se carga el blob pedido, no el proyecto completo.
+export async function readOne(sid,path){const{tree}=await checkedTree(sid);if(typeof path!=='string'||!own(tree,path))throw Error('El archivo no existe en esa versión: '+String(path).slice(0,100));
+ const h=tree[path],raw=await db.tx(['blobs'],o=>o.blobs.get(h),'readonly');if(!raw)throw Error('Falta contenido: '+path);
+ const b=new Uint8Array(raw);if(await sha(b)!==h)throw Error('Archivo dañado: '+path);return b}
 export const kindOf=async s=>(await db.get('marks',s.id))?.kind||s.kind;
 export async function markStable(sid){await read(sid);await db.tx(['marks'],async o=>{if(!await o.marks.get(sid))await o.marks.add({id:sid,kind:'stable',ts:Date.now()})});await log('info','estable '+sid)}
 export function diff(a,b){const A=a.tree,B=b.tree;return{added:Object.keys(B).filter(p=>!own(A,p)),removed:Object.keys(A).filter(p=>!own(B,p)),modified:Object.keys(B).filter(p=>own(A,p)&&A[p]!==B[p])}}

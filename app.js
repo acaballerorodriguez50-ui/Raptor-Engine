@@ -1,5 +1,5 @@
-import*as V from './vcs.js';import*as db from './db.js';import{importGitHubProject,findGitHubNameConflict}from'./github-import.js';import{run}from './selftest.js';import{analyzeSnapshot,formatBytes,classifyFile}from'./analyzer.js';import{preparePatch}from'./patch.js';import{initLearningPanel}from'./learning-ui.js';import{ensureInitialLessons,saveLesson,listLessons,findRelevantLessons,findHistoricalLessons,updateProposalStatus,reasonAboutIssue}from'./learning.js';import{redactSecrets}from'./security.js';import{initAssistantEditor}from'./assistant-editor.js';import{createRaptorCore}from'./raptor-core.js';import{initCodingAssistantPanel}from'./coding-assistant-ui.js';import{createProjectAnalysis}from'./project-analysis.js';import{commitApprovedPatch}from'./repair-workflow.js';
-const VER='0.3.3',$=i=>document.getElementById(i),errorDetails=error=>{if(error instanceof Error){const stack=typeof error.stack==='string'?error.stack.split('\n').slice(0,3).join(' | '):'';return[error.name||'Error',error.message||'Sin mensaje',stack].filter(Boolean).join(' · ')}return String(error??'Error desconocido')},out=m=>{const safe=redactSecrets(m||'').value;$('out').textContent=safe;$('msgs').hidden=!safe;if(safe)$('msgs').scrollIntoView({block:'nearest'})},sequenceRepairNote=s=>s?.sequenceRepair?'\nRaptor corrigió automáticamente el contador de versiones ('+s.sequenceRepair.previousSeq+' → '+s.sequenceRepair.repairedSeq+') usando el historial existente.':'',acknowledgeSequenceRepair=async s=>{if(!s?.sequenceRepair?.key)return;try{await V.markSequenceRepairReported(s.sequenceRepair.key)}catch(e){V.log('warn','no se pudo registrar que se mostró el aviso de reparación: '+(e?.message||'error'))}};let pid=null,busy=false,seq=0,pendingPatch=null,importTaskId=null,backupTargetSid=null,learningPanelController=null,codingAssistantController=null;
+import*as V from './vcs.js';import*as db from './db.js';import{importGitHubProject,findGitHubNameConflict}from'./github-import.js';import{run}from './selftest.js';import{analyzeSnapshot,formatBytes,classifyFile}from'./analyzer.js';import{preparePatch}from'./patch.js';import{createForgeFlow}from'./forge-flow.js';import{createChangeFlow}from'./change-flow.js';import{createChatEngine}from'./chat-engine.js';import{initChat}from'./chat-ui.js';import{initLearningPanel}from'./learning-ui.js';import{ensureInitialLessons,saveLesson,listLessons,findRelevantLessons,findHistoricalLessons,updateProposalStatus,reasonAboutIssue}from'./learning.js';import{redactSecrets}from'./security.js';import{initAssistantEditor}from'./assistant-editor.js';import{createRaptorCore}from'./raptor-core.js';import{initCodingAssistantPanel}from'./coding-assistant-ui.js';import{createProjectAnalysis}from'./project-analysis.js';import{commitApprovedPatch}from'./repair-workflow.js';
+const VER='0.3.3',$=i=>document.getElementById(i),errorDetails=error=>{if(error instanceof Error){const stack=typeof error.stack==='string'?error.stack.split('\n').slice(0,3).join(' | '):'';return[error.name||'Error',error.message||'Sin mensaje',stack].filter(Boolean).join(' · ')}return String(error??'Error desconocido')},out=m=>{const safe=redactSecrets(m||'').value;$('out').textContent=safe;$('msgs').hidden=!safe;if(safe)$('msgs').scrollIntoView({block:'nearest'})},sequenceRepairNote=s=>s?.sequenceRepair?'\nRaptor corrigió automáticamente el contador de versiones ('+s.sequenceRepair.previousSeq+' → '+s.sequenceRepair.repairedSeq+') usando el historial existente.':'',acknowledgeSequenceRepair=async s=>{if(!s?.sequenceRepair?.key)return;try{await V.markSequenceRepairReported(s.sequenceRepair.key)}catch(e){V.log('warn','no se pudo registrar que se mostró el aviso de reparación: '+(e?.message||'error'))}};let pid=null,busy=false,seq=0,pendingPatch=null,chatProjectId=null,chatController=null,importTaskId=null,backupTargetSid=null,learningPanelController=null,codingAssistantController=null;
 const dl=(blob,name)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name.replace(/[\\/:*?"<>|\x00-\x1f]/g,'_');a.hidden=true;document.body.append(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(a.href)},6e4)};
 const guard=f=>async(...a)=>{if(busy)return out('Espera un momento: hay otra operación en curso.');busy=true;if($('patchReject'))$('patchReject').disabled=true;try{await f(...a)}catch(e){const m=e?.message||'error inesperado';out(/El proyecto cambió mientras se preparaba la operación/.test(m)?'Otra pestaña guardó cambios mientras preparabas esta operación. No se sobrescribió nada. Revisa la versión más reciente y repite la operación.':'No se pudo completar: '+m);V.log('error',errorDetails(e))}finally{busy=false;if($('patchReject'))$('patchReject').disabled=false}};
 addEventListener('raptor-db-versionchange',()=>{const box=$('up');box.className='warn';box.replaceChildren(D('strong','','Raptor se ha actualizado en otra pestaña. Recarga esta pestaña para continuar.'),document.createTextNode(' '));const b=D('button','sm','Recargar ahora');b.onclick=requestTabReload;box.append(b)});
@@ -14,12 +14,14 @@ const D=(t,c='',x='')=>Object.assign(document.createElement(t),{className:c,text
 const assistantEditor=initAssistantEditor();
 const raptorAI=createRaptorCore({localReasoner:reasonAboutIssue});
 const projectAnalysis=createProjectAnalysis({getProjectId:()=>pid,getHead:async id=>(await V.snaps(id)).reduce((a,b)=>!a||b.n>a.n?b:a,null),readFiles:id=>V.read(id),analyze:analyzeSnapshot,core:raptorAI,onStateChange:state=>{const button=$('analysisCancel');if(button){button.hidden=!state.active;button.disabled=!state.active}}});
+const forgeFlow=createForgeFlow({vcs:V,getProjectId:()=>pid,commit:commitApprovedPatch,analysis:projectAnalysis,sequenceNote:sequenceRepairNote});
+const changeFlow=createChangeFlow({vcs:V,getProjectId:()=>pid,prepare:preparePatch,commit:commitApprovedPatch,analysis:projectAnalysis,sequenceNote:sequenceRepairNote});
 document.addEventListener('raptor-editor-saved',event=>{if(event.detail?.projectId===pid)projectAnalysis.clear({projectId:pid})});
 
 function hasUnsavedDraft(){
- if(pendingPatch||assistantEditor.hasUnsaved())return true;
+ if(pendingPatch||forgeFlow.hasPending()||assistantEditor.hasUnsaved())return true;
  return [...document.querySelectorAll('input,textarea,select')].some(control=>{
-  if(control.id==='assistantCode')return false;
+  if(control.id==='assistantCode'||control.id==='chatInput')return false;
   const type=(control.type||'').toLowerCase();
   if(control.name==='backupVersionTarget')return false;
   if(['button','submit','reset'].includes(type))return false;
@@ -52,7 +54,7 @@ function renderHealthState(state){const box=$('healthStatus');if(!box)return;box
 async function saveDiagnosticLearning(rows,completedAt){const failed=rows.filter(x=>x[1]==='fail');if(!failed.length)return 'sin fallos nuevos que estudiar';const existing=await listLessons(null);let added=0;for(const [name,,detail] of failed){const ref='auto-diagnostic:'+name.slice(0,180);if(existing.some(x=>x.source?.ref===ref))continue;const issue={code:'autodiagnostico',path:'raptor/selftest.js',detail:name+' '+(detail||'')},related=await findRelevantLessons(null,issue),historical=await findHistoricalLessons(null,issue),relatedNote=related.length?' Conocimientos relacionados: '+related.map(x=>x.title+' ('+x.status+')').join('; '):' No se encontró conocimiento previo suficientemente relacionado.',historyNote=historical.length?' Antecedentes fallidos o sustituidos: '+historical.map(x=>x.title+' ('+x.status+')').join('; '):'';await saveLesson({scope:'reusable',author:'raptor-generated',source:{type:'manual',ref,context:'Autodiagnóstico automático de Raptor Engine · '+new Date(completedAt).toISOString()},status:'experimental',confidence:'low',title:'Autodiagnóstico: '+name.slice(0,95),summary:'Observación automática pendiente de investigación.',problem:'Una comprobación interna de Raptor Engine terminó con estado fallido.',observations:'Prueba: '+name+'. Resultado: fallido. Detalle: '+(detail||'Sin detalle')+'. Fecha: '+new Date(completedAt).toISOString()+'.'+relatedNote+historyNote,hypotheses:'La causa todavía no está confirmada. Hay que reproducir el fallo y examinar evidencias antes de atribuirle una causa.'+relatedNote+historyNote,solution:'No se aplicó ninguna reparación. Investigar el componente afectado y preparar una propuesta revisable.',tests:'El autodiagnóstico detectó el fallo. Hace falta una comprobación posterior que confirme la causa y cualquier solución.',limitations:'Esta observación no demuestra la causa ni constituye una solución verificada. Raptor no puede marcarla como conocimiento verificado por sí solo.',tags:['raptor-health','autodiagnostico','fallo-recurrente']});added++}return added?added+' observación(es) experimental(es) añadida(s) a la memoria':'los fallos ya estaban registrados; no se duplicaron'}
 function collectDiagnosticResults(result){
  const uiChecks=[
-  ['Interfaz: navegación inferior Inicio y Proyectos',()=>{const items=[...document.querySelectorAll('#bottomNav button')];return items.length===2&&items.some(x=>x.id==='navTools'&&x.textContent.includes('Inicio'))&&items.some(x=>x.id==='navProjects'&&x.textContent.includes('Proyectos'))&&!$('navWork')}],
+  ['Interfaz: navegación inferior Chat, Inicio y Proyectos',()=>{const items=[...document.querySelectorAll('#bottomNav button')];return items.length===3&&items.some(x=>x.id==='navChat'&&x.textContent.includes('Chat'))&&items.some(x=>x.id==='navTools'&&x.textContent.includes('Inicio'))&&items.some(x=>x.id==='navProjects'&&x.textContent.includes('Proyectos'))&&!$('navWork')}],
   ['Interfaz: identificadores HTML únicos',()=>{const ids=[...document.querySelectorAll('[id]')].map(x=>x.id);return ids.length===new Set(ids).size}],
   ['Interfaz: menú general y Configuración accesibles',()=>{const b=$('menuToggle'),m=$('globalMenu');return Boolean(b&&m&&b.getAttribute('aria-controls')==='globalMenu'&&$('settingsOpen')&&$('settingsScreen'))}],
   ['Interfaz: galería horizontal con ajuste de desplazamiento',()=>{const el=$('cards');if(!el)return false;const css=getComputedStyle(el);return css.overflowX==='auto'&&css.scrollSnapType.includes('x')&&Boolean($('projectDots'))}],
@@ -113,8 +115,8 @@ function updateBackupTargetHint(history=[]){
  $('backupTargetHint').textContent=selected?'Destino de la copia: solo la versión #'+selected.n+'.':'Destino de la copia: todo el proyecto, con su historial y memoria.';
 }
 // ---- Navegación: «Mis proyectos» ⇄ «Trabajo del proyecto». pid = proyecto abierto (null en «Mis proyectos») ----
-let currentView='home',settingsReturn='home';
-const show=v=>{if(v!=='settings')currentView=v;$('home').hidden=v!=='home';$('toolsScreen').hidden=v!=='tools';$('settingsScreen').hidden=v!=='settings';$('work').hidden=v!=='work';const label=$('sectionLabel');if(label)label.textContent=v==='home'?'Mis proyectos':v==='tools'?'Inicio':v==='settings'?'Configuración':$('wname').textContent||'Proyecto';for(const [id,active] of [['navProjects',v==='home'||v==='work'],['navTools',v==='tools']]){const b=$(id);if(b)b.setAttribute('aria-current',active?'page':'false')}scrollTo(0,0)};
+let currentView='chat',settingsReturn='chat';
+const show=v=>{if(v!=='settings')currentView=v;$('home').hidden=v!=='home';$('toolsScreen').hidden=v!=='tools';$('settingsScreen').hidden=v!=='settings';$('work').hidden=v!=='work';$('chatScreen').hidden=v!=='chat';if(v==='work'&&pid)chatProjectId=pid;const label=$('sectionLabel');if(label)label.textContent=v==='chat'?'Chat':v==='home'?'Mis proyectos':v==='tools'?'Inicio':v==='settings'?'Configuración':$('wname').textContent||'Proyecto';for(const [id,active] of [['navChat',v==='chat'],['navProjects',v==='home'||v==='work'],['navTools',v==='tools']]){const b=$(id);if(b)b.setAttribute('aria-current',active?'page':'false')}$('menuToggle').style.display=v==='chat'?'none':'';if(v==='chat')void chatController?.refreshProject();else chatController?.closeDrawer();scrollTo(0,0)};
 const refresh=()=>pid?renderWork():renderHome();
 async function renderHome(newId){
  const my=++seq,ss=(await V.summaries()).sort((a,b)=>(b.last||b.created||0)-(a.last||a.created||0)),items=[];
@@ -148,6 +150,7 @@ async function openProject(id,fromPop){if(busy)return out('Espera un momento: ha
  }finally{busy=false}}
 async function goHome(){if(busy)return out('Espera un momento: hay otra operación en curso.');if(assistantEditor.hasUnsaved()&&!confirm('Hay cambios sin guardar en el editor. Si vuelves a Mis proyectos, se descartarán. ¿Continuar?'))return;projectAnalysis.clear();pid=null;++seq;out('');history.replaceState(null,'');show('home');await renderHome();await status()}
 $('navProjects').onclick=safe(()=>goHome());
+$('navChat').onclick=safe(()=>{if(busy)return out('Espera un momento: hay una operación en curso.');if(currentView!=='chat')history.pushState({v:'chat'},'');show('chat')});
 $('navTools').onclick=safe(()=>{if(busy)return out('Espera un momento: hay una operación en curso.');if(currentView!=='tools')history.pushState({v:'tools'},'');show('tools')});
 const closeGlobalMenu=()=>{const m=$('globalMenu'),b=$('menuToggle');if(m)m.hidden=true;if(b)b.setAttribute('aria-expanded','false')};
 $('menuToggle').onclick=()=>{const m=$('globalMenu'),b=$('menuToggle');m.hidden=!m.hidden;b.setAttribute('aria-expanded',String(!m.hidden))};
@@ -163,15 +166,16 @@ document.addEventListener('click',e=>{if(!e.target.closest('#globalMenu')&&!e.ta
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)status().catch(e=>V.log('warn','No se pudo actualizar el estado de almacenamiento: '+e.message))});
 $('back').onclick=safe(()=>{if(history.state&&history.state.v==='work')history.back();else return goHome()});
 addEventListener('popstate',e=>safe(async()=>{const s=e.state;if(busy){history.pushState({v:'work',id:pid},'');return out('Espera un momento: hay otra operación en curso.')}
+ if(s&&s.v==='chat'){show('chat');return}
  if(s&&s.v==='tools'){show('tools');return}
  if(s&&s.v==='settings'){settingsReturn=s.returnView||'home';show('settings');return}
  if(s&&s.v==='work'&&s.id)await openProject(s.id,true);else await goHome()})());
-history.replaceState(null,'');
+history.replaceState({v:'chat'},'');
 async function renderWork(){const my=++seq,id=pid;learningPanelController=null;codingAssistantController?.destroy();codingAssistantController=null;$('fileBrowser').hidden=true;$('fileList').replaceChildren();$('fileContent').textContent='Selecciona un archivo para consultarlo.';$('analysis').hidden=true;$('analysisOut').textContent='';const ss=(await V.summaries()).find(x=>x.id===id);if(my!==seq||pid!==id)return;
  if(!ss){out('Ese proyecto ya no está disponible.');pid=null;++seq;show('home');await renderHome();await status();return}
  await assistantEditor.open(id);if(my!==seq||pid!==id)return;
  codingAssistantController=initCodingAssistantPanel({projectId:id,core:raptorAI,analysis:projectAnalysis,getLearningPanel:()=>learningPanelController,onOpenFile:path=>{window.RaptorWorkspace?.activate('files',{scroll:true});$('assistantEditor').open=true;assistantEditor.selectFile(path).catch(error=>out(error.message||'No se pudo abrir el archivo.'))}});
- if(!await refreshPatchFiles(id,my)||my!==seq||pid!==id)return;clearPatchReview();
+ if(!await refreshPatchFiles(id,my)||my!==seq||pid!==id)return;clearPatchReview();clearForgeReview();
  $('wname').textContent=ss.name;if($('sectionLabel'))$('sectionLabel').textContent=ss.name;$('wsum').textContent=ss.versions?`${nver(ss.versions)} · ${narch(ss.files)} en la última`:'Aún no tiene versiones';
  const origin=ss.source?.type==='github'?'Origen: GitHub '+ss.source.owner+'/'+ss.source.repo+' · commit '+ss.source.commitSha.slice(0,12):'';
  $('wsum2').textContent=[ss.last?'Última actividad: '+when(ss.last):'Todavía no hay nada guardado: toca «Añadir archivos» para guardar la primera versión.',origin].filter(Boolean).join('\n');
@@ -480,6 +484,88 @@ $('patchAccept').onclick=guard(async()=>{
   out(successMessage+'\nLa versión quedó guardada y verificada, pero no se pudo actualizar la vista. Reabre el proyecto para consultar su estado.');
  }
 });
+// ---- Forja: panel del Asistente sobre el flujo compartido (forge-flow.js), el mismo que usa el chat ----
+function clearForgeReview(){forgeFlow.clear();$('forgeReview').hidden=true;$('forgeSource').textContent='';$('forgeMeta').textContent=''}
+$('forgePrepare').onclick=guard(async()=>{
+ clearForgeReview();
+ if(!pid)return out('Abre primero un proyecto.');
+ const proposal=await forgeFlow.prepare($('forgeInput').value);
+ if(!proposal)return;
+ $('forgeSource').textContent=proposal.text.length>6000?proposal.text.slice(0,6000)+'\n… (se muestran los primeros 6000 de '+proposal.text.length+' caracteres)':proposal.text;
+ $('forgeMeta').textContent='Plantilla: '+proposal.templateName+' · Archivo nuevo: '+proposal.path+' · '+proposal.bytes+' bytes · '+(proposal.baseVersionNumber?'Versión base: #'+proposal.baseVersionNumber:'Proyecto sin versiones')+'. Aún no se ha guardado y el programa no se ha ejecutado.';
+ $('forgeReview').hidden=false;$('forgeReview').scrollIntoView({block:'nearest'});
+});
+$('forgeReject').onclick=()=>{clearForgeReview();out('Propuesta de la Forja descartada. No se guardó ningún cambio.')};
+$('forgeAccept').onclick=guard(async()=>{
+ const result=await forgeFlow.accept({getMessage:d=>prompt('Describe brevemente esta creación para el historial:',d)});
+ if(result.status==='cancelled')return out(result.message);
+ if(result.status==='saved'||result.status==='saved-unverified'){
+  clearForgeReview();
+  if(result.status==='saved')$('forgeInput').value='';
+  else V.log('warn','Versión #'+result.saved.n+' guardada desde la Forja, pero falló la verificación posterior: '+result.verificationError?.message);
+  out(result.message);
+  try{await acknowledgeSequenceRepair(result.saved);await renderWork()}catch(refreshError){V.log('warn','La versión #'+result.saved.n+' se guardó, pero la vista no pudo actualizarse: '+(refreshError?.message||'error'))}
+  return;
+ }
+ if(result.status!=='other-project')clearForgeReview();
+ out(result.message);
+});
+// ---- Chat de Raptor: herramientas reales conectadas al motor determinista (sin sistemas paralelos) ----
+const nz=t=>String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''),newestSnap=l=>l.length?l.reduce((a,b)=>a.n>b.n?a:b):null;
+const chatText=b=>{if(!(b instanceof Uint8Array)||b.length>1048576||b.subarray(0,Math.min(b.length,4096)).some(x=>x===0))return null;try{return new TextDecoder('utf-8',{fatal:true}).decode(b)}catch{return null}};
+const chatBusy=async fn=>{if(busy)throw Error('Espera un momento: hay otra operación en curso.');busy=true;try{return await fn()}finally{busy=false}};
+function chatSwitch(id){if(pid!==id){backupTargetSid=null;projectAnalysis.clear();forgeFlow.clear();changeFlow.clear();clearPatchReview();clearForgeReview();pid=id;++seq}chatProjectId=id}
+async function chatActivate(){const found=chatProjectId?(await V.summaries()).find(x=>x.id===chatProjectId):null;if(!found){chatProjectId=null;return null}chatSwitch(found.id);return{id:found.id,name:found.name}}
+async function chatHead(){const p=await chatActivate();if(!p)throw Error('Primero abre un proyecto.');const head=newestSnap(await V.snaps(p.id));if(!head)throw Error('Este proyecto todavía no tiene una versión. Añade archivos en Proyectos y vuelve a intentarlo.');return{p,head}}
+const chatTools={
+ externalReady:raptorAI.externalReady===true,
+ async activeProject(){const found=chatProjectId?(await V.summaries()).find(x=>x.id===chatProjectId):null;return found?{id:found.id,name:found.name}:null},
+ async listProjects(){return(await V.summaries()).map(x=>({id:x.id,name:x.name,versions:x.versions,files:x.files}))},
+ async openProject(query){
+  if(busy)throw Error('Espera un momento: hay otra operación en curso.');
+  const all=await V.summaries(),q=nz(query).trim();
+  let hits=all.filter(x=>x.id===query);if(!hits.length)hits=all.filter(x=>nz(x.name).trim()===q);if(!hits.length)hits=all.filter(x=>nz(x.name).includes(q));
+  if(!hits.length)throw Error('No encuentro ningún proyecto parecido a «'+query+'». Dime «mis proyectos» para ver la lista.');
+  if(hits.length>1)throw Error('Hay varios proyectos parecidos: '+hits.map(x=>x.name).join(', ')+'. Sé más específico.');
+  chatSwitch(hits[0].id);return{id:hits[0].id,name:hits[0].name};
+ },
+ analyze:()=>chatBusy(async()=>{
+  const{p,head}=await chatHead();
+  const{latest,report}=await projectAnalysis.request({projectId:p.id,expectedVersionId:head.id});
+  return{projectName:p.name,versionNumber:latest.n,fileCount:report.fileCount,totalBytes:report.totalBytes,issueTotal:report.issues.length,
+   issues:report.issues.slice(0,200).map(i=>({level:i.level,path:i.path,line:i.line,code:i.code,detail:i.detail})),limitations:report.limitations}
+ }),
+ // Lectura bajo demanda: la lista sale del árbol de la versión (rutas), sin cargar el contenido de ningún archivo.
+ async listFilePaths(){const{p,head}=await chatHead();return{projectName:p.name,versionNumber:head.n,paths:(await V.readPaths(head.id)).sort((a,b)=>a.localeCompare(b,'es'))}},
+ async readFile(path){
+  const{head}=await chatHead(),names=await V.readPaths(head.id);
+  if(typeof path!=='string'||!names.includes(path))throw Error('No encuentro el archivo «'+String(path).slice(0,100)+'» en la última versión. Dime «muestra los archivos» para ver la lista.');
+  const bytes=await V.readOne(head.id,path),text=chatText(bytes);if(text===null)throw Error('«'+path+'» no es un texto UTF-8 o supera 1 MiB; no se puede mostrar.');
+  return{path,size:bytes.length,text:text.slice(0,20000),truncated:text.length>20000};
+ },
+ async listVersions(){const{p}=await chatHead(),snaps=(await V.snaps(p.id)).reverse(),kinds=await Promise.all(snaps.map(V.kindOf));return{projectName:p.name,versions:snaps.slice(0,50).map((s,i)=>({id:s.id,n:s.n,msg:s.msg||'Sin descripción',ts:s.ts,kind:kinds[i]==='stable'?'estable':kinds[i]==='restore'?'restauración':'',isCurrent:i===0}))}},
+ async prepareRestore(n){
+  const{p,head}=await chatHead(),snaps=await V.snaps(p.id),target=snaps.find(x=>x.n===n);
+  if(!target)throw Error('No existe la versión #'+n+'. Las versiones van de la #1 a la #'+head.n+'.');
+  if(target.id===head.id)throw Error('La versión #'+n+' ya es la actual; no hay nada que restaurar.');
+  return{id:target.id,projectId:p.id,n:target.n,msg:target.msg||'Sin descripción',ts:target.ts,headN:head.n,headId:head.id};
+ },
+ confirmRestore:target=>chatBusy(async()=>{
+  const p=await chatActivate();if(!p||p.id!==target.projectId)throw Error('El proyecto cambió. Pide de nuevo la restauración.');
+  const head=newestSnap(await V.snaps(p.id));if(!head||head.id!==target.headId)throw Error('La versión del proyecto cambió desde que pediste la restauración. No se cambió nada; vuelve a pedirla.');
+  const restored=await V.restore(p.id,target.id);
+  try{await acknowledgeSequenceRepair(restored)}catch(e){V.log('warn','No se pudo registrar el aviso de reparación: '+(e?.message||'error'))}
+  return{message:'Listo: se volvió a la versión #'+target.n+' y se comprobó que quedó bien. El estado anterior quedó guardado como punto de restauración.'+sequenceRepairNote(restored)};
+ }),
+ prepareCreation:text=>chatBusy(async()=>{const p=await chatActivate();if(!p)throw Error('Primero abre un proyecto.');return forgeFlow.prepare(text)}),
+ acceptCreation:()=>chatBusy(async()=>{await chatActivate();const r=await forgeFlow.accept({getMessage:d=>d});if(r.saved){try{await acknowledgeSequenceRepair(r.saved)}catch(e){V.log('warn','No se pudo registrar el aviso de reparación: '+(e?.message||'error'))}}return r}),
+ rejectCreation:()=>forgeFlow.reject(),
+ prepareChange:args=>chatBusy(async()=>{const p=await chatActivate();if(!p)throw Error('Primero abre un proyecto.');return changeFlow.prepareChange(args)}),
+ acceptChange:()=>chatBusy(async()=>{await chatActivate();const r=await changeFlow.accept({getMessage:d=>d});if(r.saved){try{await acknowledgeSequenceRepair(r.saved)}catch(e){V.log('warn','No se pudo registrar el aviso de reparación: '+(e?.message||'error'))}}return r}),
+ rejectChange:()=>changeFlow.reject(),
+ async openClassic(section){if(section!=='projects')throw Error('Destino de navegación no reconocido.');await goHome()}
+};
+chatController=initChat({engine:createChatEngine(chatTools),getActiveProject:chatTools.activeProject,onNavigate:t=>{if(t==='projects')void goHome();else if(t==='settings')$('settingsOpen').click();else if(t==='logs')$('logsOpen').click();else if(t==='tools')$('navTools').click()}});
 document.addEventListener('raptor-legacy-imported',event=>{if(event.detail?.projectId===pid&&currentView==='work')void renderWork().then(()=>out(event.detail.duplicateImport?'Esta copia ya estaba migrada. No se añadieron duplicados.':'Migración completada: '+event.detail.filesAdded+' archivo(s) y '+event.detail.lessonsAdded+' lección(es) experimental(es).'))});
 async function refreshPatchFiles(id=pid,generation=seq){
  const sel=$('patchFile');

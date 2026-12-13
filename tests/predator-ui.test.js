@@ -6,7 +6,7 @@ const [html,css,welcome,sw]=await Promise.all(['index.html','raptor-predator-cor
 const manifest=JSON.parse(await read('manifest.json'));
 test('la bienvenida es una pantalla completa con el emblema a la izquierda y el mensaje a la derecha',()=>{
  assert.match(html,/id="predatorWelcome"/);
- assert.match(html,/<img class="welcome-emblem" src="raptor-predator-core\.svg"/);
+ assert.match(html,/<img class="welcome-emblem" src="safyr-emblem-192\.webp"/);
  assert.match(html,/TU TALLER DIGITAL/);
  assert.match(html,/Piensa en grande\. Trabaja con calma\. Construye algo extraordinario\./);
  assert.match(html,/Raptor mantiene tus proyectos organizados y protegidos mientras tú te concentras en crear\./);

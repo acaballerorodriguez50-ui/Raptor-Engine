@@ -1,0 +1,199 @@
+// Interfaz del chat de Raptor Engine. Solo construye DOM con textContent (sin innerHTML, sin iframes, sin almacenamiento).
+// La conversación vive en memoria: se pierde al recargar. Toda operación real pasa por el motor (chat-engine.js).
+import { MAX_FRAGMENT } from './change-flow.js';
+import { classify } from './chat-engine.js';
+const MAX_MESSAGES = 60, MAX_ISSUES_SHOWN = 100, MAX_FILE_CHARS = 20000;
+// Estados visuales de Safyr. Solo existen mientras se espera una operación real del motor; el CSS los dibuja con data-safyr.
+const SAFYR_LABELS = { replying: 'Safyr está preparando su respuesta…', analyzing: 'Safyr está analizando el proyecto…', processing: 'Safyr está realizando la tarea…' };
+const PROCESSING_ACTIONS = new Set(['prepare-change', 'accept-change', 'accept-creation', 'confirm-restore']);
+// Qué hace Raptor de verdad según lo que se pidió: análisis estático, tarea que prepara o guarda, o una simple consulta.
+export function safyrState(kind, id) {
+  if (kind === 'action') return PROCESSING_ACTIONS.has(id) ? 'processing' : 'replying';
+  return id === 'analyze' ? 'analyzing' : id === 'create' ? 'processing' : 'replying';
+}
+
+export function initChat({ engine, getActiveProject, onNavigate, doc = document } = {}) {
+  if (!engine || typeof engine.handle !== 'function' || typeof engine.perform !== 'function') throw Error('El chat necesita el motor de Raptor.');
+  const $ = id => doc.getElementById(id);
+  const el = (tag, cls = '', text = '') => { const node = doc.createElement(tag); if (cls) node.className = cls; if (text) node.textContent = text; return node; };
+  const log = $('chatLog'), input = $('chatInput'), sendButton = $('chatSend'), ws = $('chatWorkspace'), wsTitle = $('chatWorkspaceTitle'),
+    wsBody = $('chatWorkspaceBody'), wsActions = $('chatWorkspaceActions'), wsToggle = $('chatWorkspaceToggle'), drawer = $('chatDrawer'),
+    backdrop = $('chatBackdrop'), drawerOpen = $('chatDrawerOpen'), projectLabel = $('chatProject');
+  let sending = false, lastView = null, lastFocus = null;
+
+  const scrollDown = () => { log.lastElementChild?.scrollIntoView({ block: 'end' }); };
+  function addMessage(role, text, extra = {}) {
+    const box = el('div', 'chat-msg chat-' + role + (extra.error ? ' chat-error' : '') + (extra.state ? ' chat-wait' : ''));
+    if (extra.state) box.dataset.safyr = extra.state;
+    box.append(el('p', '', text));
+    if (extra.actions?.length) box.append(actionRow(extra.actions));
+    log.append(box);
+    while (log.children.length > MAX_MESSAGES) log.firstElementChild.remove();
+    scrollDown();
+    return box;
+  }
+  function actionRow(actions) {
+    const row = el('div', 'chat-actions');
+    for (const action of actions) {
+      const button = el('button', 'sm' + (/^(confirm|accept)/.test(action.id) ? ' primary' : ''), action.label);
+      button.type = 'button';
+      button.onclick = () => { for (const b of row.querySelectorAll('button')) b.disabled = true; void runAction(action); };
+      row.append(button);
+    }
+    return row;
+  }
+
+  function line(parent, cls, text) { parent.append(el('div', cls, text)); }
+  const fmtDate = ts => { try { return new Date(ts).toLocaleString('es'); } catch { return ''; } };
+  const renderers = {
+    analysis(v) {
+      line(wsBody, 'chat-ws-meta', 'Versión #' + v.versionNumber + ' · ' + v.fileCount + ' archivo(s) · ' + v.totalBytes + ' bytes');
+      if (!v.issues.length) line(wsBody, 'chat-ws-note', 'No se encontraron avisos.');
+      for (const issue of v.issues.slice(0, MAX_ISSUES_SHOWN)) line(wsBody, 'chat-issue chat-level-' + issue.level, '[' + String(issue.level).toUpperCase() + '] ' + issue.path + (issue.line ? ':' + issue.line : '') + ' — ' + issue.code + ': ' + issue.detail);
+      if ((v.issueTotal ?? v.issues.length) > Math.min(v.issues.length, MAX_ISSUES_SHOWN)) line(wsBody, 'chat-ws-note', 'Se muestran los primeros ' + Math.min(v.issues.length, MAX_ISSUES_SHOWN) + ' de ' + (v.issueTotal ?? v.issues.length) + ' resultados.');
+      for (const limit of v.limitations || []) line(wsBody, 'chat-ws-note', '• ' + limit);
+    },
+    files(v) {
+      for (const file of v.files) {
+        const row = el('div', 'chat-file');
+        const b = el('button', 'sm', file.path); b.type = 'button'; b.onclick = () => void runAction({ id: 'read-file', path: file.path, label: file.path }, true); row.append(b);
+        wsBody.append(row);
+      }
+      if ((v.total ?? v.files.length) > v.files.length) line(wsBody, 'chat-ws-note', 'Se muestran los primeros ' + v.files.length + ' de ' + v.total + ' archivos. Para otro, escribe «abre» y su nombre entre comillas.');
+    },
+    file(v) { wsBody.append(el('pre', 'chat-code', v.text.length > MAX_FILE_CHARS ? v.text.slice(0, MAX_FILE_CHARS) + '\n… (recortado)' : v.text)); },
+    versions(v) {
+      for (const version of v.versions) {
+        const row = el('div', 'chat-file');
+        row.append(el('span', '', '#' + version.n + ' · ' + version.msg + ' · ' + fmtDate(version.ts) + (version.kind ? ' · ' + version.kind : '')));
+        if (!version.isCurrent) { const b = el('button', 'sm', 'Restaurar'); b.type = 'button'; b.onclick = () => void runAction({ id: 'prepare-restore', n: version.n, label: 'Restaurar #' + version.n }, true); row.append(b); }
+        else row.append(el('small', '', 'actual'));
+        wsBody.append(row);
+      }
+    },
+    restore(v) { line(wsBody, 'chat-ws-note', 'Versión #' + v.n + ': ' + v.msg + ' (' + fmtDate(v.ts) + '). La versión actual es la #' + v.headN + '.'); },
+    'change-form'(v) {
+      line(wsBody, 'chat-ws-meta', 'Proyecto: ' + v.projectName + ' · versión #' + v.versionNumber + '. Todavía no se ha cambiado nada.');
+      const fileLabel = el('label', '', 'Archivo'); fileLabel.htmlFor = 'chatChangeFile';
+      const select = el('select'); select.id = 'chatChangeFile';
+      const none = el('option', '', 'Elige un archivo'); none.value = ''; select.append(none);
+      for (const path of v.files) { const o = el('option', '', path); o.value = path; select.append(o); }
+      select.value = v.selected || '';
+      if (v.filesTotal > v.files.length) line(wsBody, 'chat-ws-note', 'La lista muestra los primeros ' + v.files.length + ' de ' + v.filesTotal + ' archivos.');
+      const field = (id, text, hint) => {
+        const label = el('label', '', text); label.htmlFor = id;
+        const area = el('textarea'); area.id = id; area.rows = 4; area.maxLength = MAX_FRAGMENT; area.placeholder = hint; area.autocomplete = 'off';
+        return { label, area };
+      };
+      const find = field('chatChangeFind', 'Fragmento exacto que quieres cambiar', 'Cópialo tal como está en el archivo (con «abre archivo» puedes verlo)');
+      const replace = field('chatChangeReplace', 'Texto nuevo', 'Cómo debe quedar ese fragmento');
+      const go = el('button', 'big primary', 'Preparar cambio'); go.type = 'button';
+      go.onclick = () => void runAction({ id: 'prepare-change', path: select.value, find: find.area.value, replace: replace.area.value, label: 'Preparar cambio' + (select.value ? ' en ' + select.value : '') }, true);
+      wsBody.append(fileLabel, select, find.label, find.area, replace.label, replace.area, go);
+    },
+    change(v) {
+      line(wsBody, 'chat-ws-meta', 'Archivo: ' + v.path + ' · Versión base #' + v.baseVersionNumber + ' · ' + v.oldBytes + ' → ' + v.newBytes + ' bytes. Aún no se ha guardado. Solo cambia este archivo.');
+      if (!v.diff) line(wsBody, 'chat-ws-note', 'El cambio está preparado, pero la diferencia supera el límite de comparación. Revisa con cuidado antes de aceptar.');
+      for (const entry of v.diff || []) line(wsBody, 'chat-diff chat-diff-' + (entry.startsWith('+') ? 'add' : 'del'), entry);
+      if (v.diff && !v.diffComplete) line(wsBody, 'chat-ws-note', 'Se muestran las primeras ' + v.diff.length + ' de ' + v.diffTotal + ' líneas cambiadas.');
+    },
+    proposal(v) {
+      line(wsBody, 'chat-ws-meta', 'Plantilla: ' + v.templateName + ' · Archivo nuevo: ' + v.path + ' · ' + v.bytes + ' bytes · ' + (v.baseVersionNumber ? 'Versión base #' + v.baseVersionNumber : 'Proyecto sin versiones') + '. Aún no se ha guardado y el programa no se ha ejecutado.');
+      wsBody.append(el('pre', 'chat-code', v.text.length > 6000 ? v.text.slice(0, 6000) + '\n… (se muestran los primeros 6000 de ' + v.text.length + ' caracteres)' : v.text));
+    },
+    projects(v) {
+      for (const p of v.projects) {
+        const row = el('div', 'chat-file');
+        row.append(el('span', '', p.name + ' · ' + (p.versions || 0) + ' versión(es) · ' + (p.files || 0) + ' archivo(s)' + (p.id === v.activeId ? ' · activo' : '')));
+        if (p.id !== v.activeId) { const b = el('button', 'sm', 'Usar'); b.type = 'button'; b.onclick = () => void runAction({ id: 'open-project', query: p.id, label: 'Usar ' + p.name }, true); row.append(b); }
+        wsBody.append(row);
+      }
+    },
+    capabilities(v) {
+      line(wsBody, 'chat-ws-meta', 'Disponible ahora, sin conexión');
+      for (const item of v.capabilities.local) line(wsBody, 'chat-cap', '✔ ' + item.label + ' — ejemplo: «' + item.example + '»');
+      line(wsBody, 'chat-ws-meta', 'Todavía no disponible');
+      for (const item of v.capabilities.external) line(wsBody, 'chat-cap chat-cap-off', '✖ ' + item.label + '. ' + item.note);
+    },
+    result(v) { wsBody.append(el('pre', 'chat-code', v.text)); }
+  };
+
+  function showWorkspace(view, actions = []) {
+    const render = renderers[view?.kind];
+    if (!render) return false;
+    lastView = { view, actions };
+    wsTitle.textContent = view.title || 'Espacio de trabajo';
+    wsBody.replaceChildren(); wsActions.replaceChildren();
+    render(view);
+    if (actions.length) wsActions.append(actionRow(actions));
+    ws.hidden = false; wsToggle.hidden = false; wsToggle.setAttribute('aria-expanded', 'true');
+    ws.scrollIntoView({ block: 'nearest' });
+    return true;
+  }
+  function hideWorkspace() { ws.hidden = true; wsToggle.setAttribute('aria-expanded', 'false'); }
+  wsToggle.onclick = () => { if (!ws.hidden) hideWorkspace(); else if (lastView) showWorkspace(lastView.view, lastView.actions); };
+  $('chatWorkspaceClose').onclick = hideWorkspace;
+
+  const WORKSPACE_ACTIONS = new Set(['proposal', 'restore', 'change']);
+  function present(result) {
+    const inWorkspace = result.view && WORKSPACE_ACTIONS.has(result.view.kind);
+    const box = addMessage('assistant', result.text, { error: result.error, actions: inWorkspace ? [] : result.actions });
+    // Completado: un destello único (la animación se reproduce una sola vez al crearse el mensaje); los errores no lo reciben.
+    if (!result.error) box.className += ' chat-done';
+    if (result.view) showWorkspace(result.view, inWorkspace ? (result.actions || []) : []);
+    else if (result.status && ['saved', 'saved-unverified', 'saved-reanalysis-failed', 'failed', 'stale', 'restored', 'rejected', 'cancelled', 'other-project', 'no-pending'].includes(result.status)) showWorkspace({ kind: 'result', title: 'Resultado', text: result.text }, []);
+  }
+  function setBusy(value) {
+    sending = value; sendButton.disabled = value; input.disabled = value;
+    log.setAttribute('aria-busy', value ? 'true' : 'false');
+  }
+  async function withBusy(work, state = 'replying') {
+    if (sending) return;
+    setBusy(true);
+    const wait = addMessage('assistant', SAFYR_LABELS[state] || SAFYR_LABELS.replying, { state });
+    try { const result = await work(); wait.remove(); present(result); await refreshProject(); }
+    catch (error) { wait.remove(); addMessage('assistant', 'No se pudo completar: ' + (error?.message || 'error inesperado'), { error: true }); }
+    finally { setBusy(false); input.focus?.(); }
+  }
+  async function runAction(action, echo = false) {
+    if (echo) addMessage('user', action.label || action.id);
+    await withBusy(() => engine.perform(action), safyrState('action', action.id));
+  }
+  async function submit() {
+    const text = input.value.trim();
+    if (!text || sending) return;
+    input.value = '';
+    addMessage('user', text);
+    await withBusy(() => engine.handle(text), safyrState('intent', classify(text).intent));
+  }
+  sendButton.onclick = () => void submit();
+  input.onkeydown = event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void submit(); } };
+
+  async function refreshProject() {
+    let project = null;
+    try { project = await getActiveProject(); } catch { project = null; }
+    projectLabel.textContent = project ? 'Proyecto: ' + project.name : 'Sin proyecto activo';
+    const drawerProject = $('chatDrawerProject'); if (drawerProject) drawerProject.textContent = project ? project.name : 'Ninguno. Elígelo en Proyectos o escribe «abre el proyecto Nombre».';
+    return project;
+  }
+
+  function openDrawer() { lastFocus = doc.activeElement; drawer.hidden = false; backdrop.hidden = false; drawerOpen.setAttribute('aria-expanded', 'true'); $('chatDrawerClose').focus(); void refreshProject(); }
+  function closeDrawer() { if (drawer.hidden) return; drawer.hidden = true; backdrop.hidden = true; drawerOpen.setAttribute('aria-expanded', 'false'); lastFocus?.focus?.(); }
+  drawerOpen.onclick = openDrawer; $('chatDrawerClose').onclick = closeDrawer; backdrop.onclick = closeDrawer;
+  doc.addEventListener('keydown', event => { if (event.key === 'Escape') closeDrawer(); });
+  for (const button of drawer.querySelectorAll('[data-chat-nav]')) button.onclick = () => { closeDrawer(); onNavigate(button.dataset.chatNav); };
+  $('chatNew').onclick = () => { if (sending) return; log.replaceChildren(); wsBody.replaceChildren(); wsActions.replaceChildren(); lastView = null; hideWorkspace(); wsToggle.hidden = true; closeDrawer(); greet(); };
+
+  const cap = engine.capabilities?.();
+  function renderCapabilities() {
+    const box = $('chatDrawerCaps'); if (!box || !cap) return;
+    box.replaceChildren();
+    box.append(el('h4', '', 'Disponible ahora, sin conexión'));
+    for (const item of cap.local) box.append(el('p', 'chat-cap', '✔ ' + item.label));
+    box.append(el('h4', '', 'Todavía no disponible'));
+    for (const item of cap.external) box.append(el('p', 'chat-cap chat-cap-off', '✖ ' + item.label + '. ' + item.note));
+  }
+  function greet() { addMessage('assistant', 'Hola. Soy Raptor. Trabajo sin conexión y sin IA externa: reconozco órdenes concretas y uso las herramientas reales de tus proyectos. Escribe «ayuda» para ver ejemplos. No guardo nada sin tu aprobación.'); }
+  renderCapabilities(); greet(); void refreshProject();
+  return Object.freeze({ refreshProject, closeDrawer, hideWorkspace, submit });
+}

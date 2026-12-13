@@ -40,7 +40,7 @@ test('los módulos del asistente se incluyen en la caché offline versionada',()
  assert.match(worker,/'coding-assistant-adapter\.js'/);
  assert.match(worker,/'coding-assistant-ui\.js'/);
  assert.match(worker,/'repair-workflow\.js'/);
- assert.match(worker,/const VER='0\.3\.3',PFX='oc-dev-',C=PFX\+VER\+'-r21'/);
+ assert.match(worker,/const VER='0\.3\.3',PFX='oc-dev-',C=PFX\+VER\+'-r25'/);
 });
 test('la navegación mantiene una sola sección abierta y admite teclado',()=>{
   assert.match(controller,/for\(const item of panels\)item\.open=item===panel/);
@@ -161,9 +161,9 @@ test('marcar una versión estable no duplica la exportación de copias',()=>{
 });
 
 test('la cabecera refleja la sección actual y el proyecto abierto',()=>{
-  assert.match(html,/id="sectionLabel"[^>]*>Mis proyectos</);
+  assert.match(html,/id="sectionLabel"[^>]*>Chat</);
   assert.ok(app.includes("$('sectionLabel').textContent=ss.name"));
-  assert.match(app,/label\.textContent=v==='home'\?'Mis proyectos'/);
+  assert.match(app,/label\.textContent=v==='chat'\?'Chat':v==='home'\?'Mis proyectos'/);
 });
 
 test('el menú contextual queda sobre la barra general y se desplaza horizontalmente',()=>{

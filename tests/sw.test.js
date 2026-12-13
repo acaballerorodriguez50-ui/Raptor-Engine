@@ -161,7 +161,7 @@ function reloadHarness({busy=false,controls=[],submit=null,buttons=[],confirmRes
     }
   };
   const context={
-    document,busy,pendingPatch:null,assistantEditor:{hasUnsaved(){return editorDirty}},
+    document,busy,pendingPatch:null,forgeFlow:{hasPending(){return false}},assistantEditor:{hasUnsaved(){return editorDirty}},
     confirm(){events.confirms++;return confirmResult},
     location:{reload(){events.reloads++}},
     out(message){events.messages.push(message)}
