@@ -337,6 +337,23 @@ test('rechaza recuperar memoria cuando se superaría el límite global de regist
  assert.equal((await db.all('lessons')).length,500);
 });
 
+test('rechaza registros de aprendizaje con campos internos fuera de sus límites',async()=>{
+ await saveLesson({scope:'project',projectId:project.id,title:'Lección',problem:'Problema',observations:'Contexto',tests:'Prueba'});
+ const{blob}=await makeProjectBackup(project.id),bytes=new Uint8Array(await blob.arrayBuffer());
+ const malformed=await rewriteProjectManifest(bytes,m=>{m.lessons[0].testRun={executed:false,result:'not-run',date:'',environment:'',evidence:'x'.repeat(2000)}});
+ await assert.rejects(verifyProjectBackup(malformed),/memoria ajena o registros de aprendizaje inválidos/i);
+});
+
+test('rechaza recuperar propuestas cuando se superaría el límite global',async()=>{
+ await createProposal({projectId:project.id,sourceVersionId:second.id,title:'Propuesta de copia',problem:'Problema',evidence:'Evidencia',recommendation:'Recomendación'});
+ const{blob}=await makeProjectBackup(project.id),bytes=new Uint8Array(await blob.arrayBuffer());
+ await deleteProject(project.id);
+ await db.tx(['proposals'],async o=>{for(let i=0;i<500;i++)await o.proposals.add({id:'proposal-global-'+i,projectId:'otro-proyecto',status:'proposed'})});
+ await assert.rejects(restoreProjectBackup(bytes),/límite global de propuestas/i);
+ assert.equal(await db.get('projects',project.id),undefined);
+ assert.equal((await db.all('proposals')).length,500);
+});
+
 test('rechaza recuperar memoria cuando se superaría el límite por proyecto',async()=>{
  await saveLesson({scope:'project',projectId:project.id,title:'Lección de copia',problem:'Problema',observations:'Contexto',tests:'Prueba'});
  const{blob}=await makeProjectBackup(project.id),bytes=new Uint8Array(await blob.arrayBuffer());
