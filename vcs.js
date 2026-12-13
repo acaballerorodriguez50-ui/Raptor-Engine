@@ -27,26 +27,28 @@ export async function workspaceHead(pid){
  return{project:{id:project.id,name:project.name,created:project.created,seq:project.seq},snapshot};
 }
 // Inventario ligero: verifica cada blob de uno en uno y conserva solo metadatos, no el contenido completo del proyecto.
-export async function inspectFiles(sid){
+export async function inspectFiles(sid,{maxTextBytes=1024*1024}={}){
+ if(!Number.isSafeInteger(maxTextBytes)||maxTextBytes<0||maxTextBytes>LIM.one)throw Error('Límite de inventario no válido.');
  const{tree,names}=await checkedTree(sid),out=[],decoder=new TextDecoder('utf-8',{fatal:true});
  for(const path of names){
   const raw=await db.get('blobs',tree[path]);
   if(!raw)throw Error('Falta contenido: '+path);
   const bytes=raw instanceof Uint8Array?raw:new Uint8Array(raw);
-  if(await sha(bytes)!==tree[path])throw Error('Archivo dañado: '+path);
+  if(bytes.length<=maxTextBytes&&await sha(bytes)!==tree[path])throw Error('Archivo dañado: '+path);
   const binary=bytes.subarray(0,Math.min(bytes.length,4096)).some(value=>value===0);
-  let validUtf8=false;if(!binary){try{decoder.decode(bytes);validUtf8=true}catch{}}
-  out.push({path,size:bytes.length,binary,validUtf8});
+  let validUtf8=null;if(!binary&&bytes.length<=maxTextBytes){validUtf8=false;try{decoder.decode(bytes);validUtf8=true}catch{}}
+  out.push({path,size:bytes.length,binary,validUtf8,integrity:bytes.length<=maxTextBytes?'verified':'not-verified-large'});
  }
  return out;
 }
-// Lee varios archivos seleccionados validando el árbol una sola vez y consultando solo los blobs pedidos.
-export async function readMany(sid,paths){
+// Lee archivos seleccionados validando el árbol una sola vez y limitando la memoria temporal.
+export async function readMany(sid,paths,{maxBytesPerFile=LIM.one,maxTotalBytes=LIM.total}={}){
  if(!Array.isArray(paths)||!paths.length)throw Error('Selecciona al menos un archivo.');
+ if(!Number.isSafeInteger(maxBytesPerFile)||maxBytesPerFile<0||maxBytesPerFile>LIM.one||!Number.isSafeInteger(maxTotalBytes)||maxTotalBytes<0||maxTotalBytes>LIM.total)throw Error('Límites de lectura no válidos.');
  const{tree}=await checkedTree(sid),unique=[...new Set(paths)],hashes=new Set();
  for(const path of unique){if(typeof path!=='string'||!own(tree,path))throw Error('El archivo no existe en esa versión: '+String(path).slice(0,100));hashes.add(tree[path])}
- const blobs=await db.tx(['blobs'],async o=>{const out=nul();for(const hash of hashes)out[hash]=await o.blobs.get(hash);return out},'readonly'),verified=nul();
- for(const hash of hashes){const raw=blobs[hash];if(!raw)throw Error('Falta contenido de uno de los archivos seleccionados.');const bytes=new Uint8Array(raw);if(await sha(bytes)!==hash)throw Error('Archivo dañado en el contexto seleccionado.');verified[hash]=bytes}
+ const blobs=await db.tx(['blobs'],async o=>{const out=nul();for(const hash of hashes)out[hash]=await o.blobs.get(hash);return out},'readonly'),verified=nul();let total=0;
+ for(const hash of hashes){const raw=blobs[hash];if(!raw)throw Error('Falta contenido de uno de los archivos seleccionados.');const size=raw.byteLength??raw.length??0;if(size>maxBytesPerFile||(total+=size)>maxTotalBytes)throw Error('Los archivos seleccionados superan el límite de lectura permitido.');const bytes=new Uint8Array(raw);if(await sha(bytes)!==hash)throw Error('Archivo dañado en el contexto seleccionado.');verified[hash]=bytes}
  const files=nul();for(const path of unique)files[path]=verified[tree[path]].slice();return files;
 }
 export async function inspectSnapshot(s,pid,allowLegacy=false){
@@ -163,7 +165,7 @@ export async function read(sid){const{tree}=await checkedTree(sid);
 // Lista las rutas de una versión sin cargar el contenido de ningún archivo (la lista sale del árbol validado).
 export async function readPaths(sid){const{names}=await checkedTree(sid);return names.slice()}
 // Lee y verifica UN solo archivo de una versión: solo se carga el blob pedido, no el proyecto completo.
-export async function readOne(sid,path){const files=await readMany(sid,[path]);return files[path]}
+export async function readOne(sid,path){const files=await readMany(sid,[path],{maxBytesPerFile:LIM.one,maxTotalBytes:LIM.one});return files[path]}
 export const kindOf=async s=>(await db.get('marks',s.id))?.kind||s.kind;
 export async function markStable(sid){await read(sid);await db.tx(['marks'],async o=>{if(!await o.marks.get(sid))await o.marks.add({id:sid,kind:'stable',ts:Date.now()})});await log('info','estable '+sid)}
 export function diff(a,b){const A=a.tree,B=b.tree;return{added:Object.keys(B).filter(p=>!own(A,p)),removed:Object.keys(A).filter(p=>!own(B,p)),modified:Object.keys(B).filter(p=>own(A,p)&&A[p]!==B[p])}}
