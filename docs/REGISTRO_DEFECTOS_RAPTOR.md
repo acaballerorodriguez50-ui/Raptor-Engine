@@ -33,13 +33,13 @@ Los defectos corregidos se conservan en este registro. «Pendiente de validar» 
 
 | ID | Prioridad | Archivo | Defecto | Estado en esta rama |
 |---|---|---|---|---|
-| AUD-LOW-01 | Baja | `vcs.js` | `logs(0)` devolvía todos los registros por `slice(-0)`. | Corregido con límite explícito y prueba. |
-| AUD-MED-01 | Media | `db.js`, `vcs.js` | Consultar últimos 10/40 logs cargaba todo el almacén. | Corregido con cursor descendente limitado. |
-| AUD-MED-02 | Media | `app.js` | Borrador de chat se excluía de la guarda; autodiagnóstico podía ocupar busy durante el envío. | Corregido y con regresión. |
-| AUD-HIGH-01 | Alta | `github-import.js` | JSON de commit/árbol se parseaba sin límite de lectura. | Corregido con streaming de 5 MiB. |
-| AUD-HIGH-02 | Alta | Pasarela | Cuerpo entrante se leía completo antes del límite. | Corregido con streaming de 32.000 bytes. |
-| AUD-HIGH-03 | Alta | Pasarela | JSON del proveedor se parseaba completo antes de validar tamaño. | Corregido con streaming de 256 KiB. |
-| AUD-HIGH-04 | Alta | `vcs.js` | Copia podía exceder límites de aprendizaje; restauración no comprobaba capacidad global/por proyecto. | Corregido con validación y límites 150 por proyecto/500 globales. |
+| AUD-LOW-01 | Baja | `vcs.js` | `logs(0)` devolvía todos los registros por `slice(-0)`. | Corregido; cubierto por CI 535/535. |
+| AUD-MED-01 | Media | `db.js`, `vcs.js` | Consultar últimos 10/40 logs cargaba todo el almacén. | Corregido con cursor descendente limitado; CI 535/535. |
+| AUD-MED-02 | Media | `app.js` | Borrador de chat se excluía de la guarda; autodiagnóstico podía ocupar busy durante el envío. | Corregido y con regresión en CI 535/535; falta validación física de esta interacción en Android. |
+| AUD-HIGH-01 | Alta | `github-import.js` | JSON de commit/árbol se parseaba sin límite de lectura. | Corregido con streaming de 5 MiB; CI 535/535. |
+| AUD-HIGH-02 | Alta | Pasarela | Cuerpo entrante se leía completo antes del límite. | Corregido con streaming de 32.000 bytes; CI 535/535. |
+| AUD-HIGH-03 | Alta | Pasarela | JSON del proveedor se parseaba completo antes de validar tamaño. | Corregido con streaming de 256 KiB; CI 535/535. |
+| AUD-HIGH-04 | Alta | `vcs.js` | Copia podía exceder límites de aprendizaje; restauración no comprobaba capacidad global/por proyecto. | Corregido con validación y límites 150 por proyecto/500 globales; CI 535/535. |
 
 ## Riesgos no declarados como corregidos
 
@@ -52,3 +52,11 @@ Los defectos corregidos se conservan en este registro. «Pendiente de validar» 
 ## Política de cierre
 
 Un defecto solo se cierra con corrección identificable y prueba de regresión. Los hallazgos históricos nunca se eliminan. Esta auditoría no modifica `main` ni producción.
+
+## Validación de la rama de auditoría
+
+- GitHub Actions run: `49174286486` — éxito.
+- Sintaxis JavaScript: superada.
+- Pruebas automatizadas: **535/535**, 0 fallidas, 0 omitidas.
+- Preparación de salida Cloudflare Pages: superada; no se publicó producción.
+- Prueba física Android de los cambios nuevos: pendiente.
