@@ -10,11 +10,11 @@ function fixture({externalReady=false}={}){
   'project-1:1':{'index.html':bytes('<h1>antiguo</h1>')},
   'project-1:2':{'index.html':bytes('<h1>actual</h1>'),'src/app.js':bytes('console.log("actual")'),'image.bin':new Uint8Array([0,1,2])}
  };
- const calls=[],vcsCalls={read:0,readMany:[],inspectFiles:0};
+ const calls=[],vcsCalls={read:0,readMany:[],limits:null,inspectFiles:0};
  const vcs={
   workspaceHead:async()=>({project,snapshot:snapshots[1]}),
   inspectFiles:async id=>{vcsCalls.inspectFiles++;return Object.entries(content[id]||{}).map(([path,value])=>({path,size:value.length,binary:value.subarray(0,Math.min(value.length,4096)).some(x=>x===0),validUtf8:!value.subarray(0,Math.min(value.length,4096)).some(x=>x===0)}))},
-  readMany:async(id,paths)=>{vcsCalls.readMany.push([...paths]);return Object.fromEntries(paths.map(path=>[path,content[id]?.[path]]).filter(([,value])=>value))},
+  readMany:async(id,paths,limits)=>{vcsCalls.readMany.push([...paths]);vcsCalls.limits=limits;return Object.fromEntries(paths.map(path=>[path,content[id]?.[path]]).filter(([,value])=>value))},
   read:async id=>{vcsCalls.read++;return content[id]||{}}
  };
  const core={
@@ -47,6 +47,7 @@ test('el contexto solo contiene archivos elegidos y respeta límites',async()=>{
  assert.equal(context.files[1].content,'<h1>actua');
  assert.equal(context.files[1].truncated,true);
  assert.deepEqual(vcsCalls.readMany,[['src/app.js','index.html']]);
+ assert.deepEqual(vcsCalls.limits,{maxBytesPerFile:1024*1024,maxTotalBytes:4*1024*1024});
  assert.equal(vcsCalls.read,0,'el contexto no debe cargar archivos no seleccionados');
 });
 
