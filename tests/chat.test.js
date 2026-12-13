@@ -587,3 +587,19 @@ test('la ayuda se muestra dentro de la respuesta y una consulta nueva no deja de
   assert.equal(message.children.some(child => child.id === 'chatWorkspaceToggle'), false, 'una respuesta normal no hereda controles anteriores');
   assert.equal(message.children.some(child => child.className === 'chat-capabilities'), false);
 });
+
+
+test('chat: el diseño impide que mensajes largos se contraigan y se superpongan', () => {
+  const css = readFileSync(new URL('../raptor.css', import.meta.url), 'utf8');
+  assert.match(css, /\.chat-log\s*>\s*\.chat-msg\s*\{[^}]*flex:\s*0\s+0\s+auto/s,
+    'cada mensaje debe conservar su altura natural dentro del historial');
+  assert.match(css, /\.chat-log\s*>\s*\.chat-msg\s*\{[^}]*isolation:\s*isolate/s,
+    'cada mensaje debe tener una capa de composición independiente');
+});
+
+test('motor: la ayuda describe claramente el contenido y la estructura de archivos', async () => {
+  const engine = createChatEngine({ getActiveProject: async () => null, tools: {} });
+  const help = await engine.handle('ayuda');
+  assert.match(help.text, /consultar el contenido de los archivos y revisar su estructura/);
+  assert.doesNotMatch(help.text, /contenido v estructura/);
+});
