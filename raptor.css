@@ -99,7 +99,6 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:13px;max-height:50vh;ov
 .workspace-group>summary{min-height:48px}
 .workspace-group[open]>summary{margin-bottom:8px;border-bottom:1px solid var(--raptor-line)}
 .tool-card{margin:12px 0}
-@media(min-width:480px){#bottomNav{border-left:1px solid var(--raptor-line);border-right:1px solid var(--raptor-line)}}
 
 /* Espacio de trabajo unificado: una sola zona central, una sección activa. */
 .workspace-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:12px 0 5px;padding:5px;border:1px solid var(--raptor-line);border-radius:12px;background:#0c1216}
@@ -224,24 +223,6 @@ body.workspace-ready .workspace-group[open]>summary{display:none}
 .chat-drawer-nav .big{width:100%;margin:6px 0}
 [hidden].chat-backdrop,[hidden].chat-drawer,[hidden].chat-workspace{display:none}
 
-
-/* Navegación inferior plegable y adaptable a pantallas pequeñas. */
-body.bottom-nav-expanded{padding-bottom:calc(142px + env(safe-area-inset-bottom))}\nbody.bottom-nav-expanded .chat-composer{bottom:calc(118px + env(safe-area-inset-bottom))}
-#bottomNav.bottom-nav{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:100;width:min(100%,720px);display:flex;flex-direction:column;gap:0;padding:6px max(10px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));border:0;border-top:1px solid var(--raptor-line);border-radius:14px 14px 0 0;background:#101519f5;backdrop-filter:blur(10px)}
-.bottom-nav-toggle{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:42px;margin:0;padding:6px 12px;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--raptor-text);font-size:14px;font-weight:700}
-.bottom-nav-toggle-label{letter-spacing:.04em}
-.bottom-nav-chevron{margin-left:auto;transition:transform .16s ease}
-#bottomNav:not(.is-collapsed) .bottom-nav-chevron{transform:rotate(180deg)}
-.bottom-nav-items{display:flex;flex-direction:row;gap:6px;width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin;scroll-snap-type:x proximity;padding:5px 1px 2px}
-.bottom-nav-items[hidden]{display:none}
-.bottom-nav-items button{display:flex;flex:0 0 82px;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:82px;min-height:54px;margin:0;padding:5px 4px;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--raptor-muted);font-size:11px;font-weight:650;scroll-snap-align:center}
-.bottom-nav-items button svg{display:block;width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.bottom-nav-items button[aria-current="page"]{border-color:#704047;background:#2a1d21;color:var(--raptor-text)}
-#bottomNav.is-collapsed{padding-top:3px;padding-bottom:calc(3px + env(safe-area-inset-bottom))}
-#bottomNav.is-collapsed .bottom-nav-toggle{min-height:38px}
-@media(max-width:380px){body{padding-left:max(11px,env(safe-area-inset-left));padding-right:max(11px,env(safe-area-inset-right))}.chat-log{min-height:32vh}.chat-composer{gap:6px}.chat-composer .big{min-width:76px;padding-left:10px;padding-right:10px}}
-@media(min-width:480px){#bottomNav.bottom-nav{border-left:1px solid var(--raptor-line);border-right:1px solid var(--raptor-line)}}
-@media(prefers-reduced-motion:reduce){.bottom-nav-chevron{transition:none}}
 
 /* Safyr responsive shell: full-height conversation and left-side drawer. */
 .app-header{min-height:52px;margin:0 0 10px;padding:4px 4px 10px;border-bottom:1px solid var(--safyr-titanium-line)}
