@@ -4,8 +4,8 @@ import { MAX_FRAGMENT } from './change-flow.js';
 import { classify } from './chat-engine.js';
 const MAX_MESSAGES = 60, MAX_ISSUES_SHOWN = 100, MAX_FILE_CHARS = 20000;
 // Estados visuales de Safyr. Solo existen mientras se espera una operación real del motor; el CSS los dibuja con data-safyr.
-const SAFYR_LABELS = { replying: 'Safyr está escribiendo una respuesta…', analyzing: 'Safyr está analizando el proyecto…', processing: 'Safyr está ejecutando una tarea…', preparing: 'Safyr está preparando un cambio…', reading: 'Safyr está consultando los datos…', switching: 'Safyr está cambiando de proyecto…', error: 'Safyr no pudo completar la operación.' };
-const SAFYR_ICONS = { replying: '✎', analyzing: '⌕', processing: '⚙', preparing: '✧', reading: '▤', switching: '⇄', error: '!' };
+const SAFYR_LABELS = { replying: 'Safyr está escribiendo una respuesta…', analyzing: 'Safyr está analizando el proyecto…', processing: 'Safyr está ejecutando una tarea…', creating: 'Safyr está preparando una propuesta…', preparing: 'Safyr está preparando un cambio…', reading: 'Safyr está consultando los datos…', switching: 'Safyr está cambiando de proyecto…', error: 'Safyr no pudo completar la operación.' };
+const SAFYR_ICONS = { replying: '✎', analyzing: '⌕', processing: '⚙', creating: '✧', preparing: '✧', reading: '▤', switching: '⇄', error: '!' };
 const PROCESSING_ACTIONS = new Set(['prepare-change', 'accept-change', 'accept-creation', 'confirm-restore']);
 const READING_ACTIONS = new Set(['read-file']);
 // Cada indicador corresponde a una operación real reconocida por el motor, no a una animación decorativa.
@@ -18,7 +18,7 @@ export function safyrState(kind, id) {
     return 'replying';
   }
   if (id === 'analyze') return 'analyzing';
-  if (id === 'create') return 'processing';
+  if (id === 'create') return 'creating';
   if (id === 'change') return 'preparing';
   if (['read-file', 'files', 'versions', 'projects'].includes(id)) return 'reading';
   if (id === 'open-project') return 'switching';
