@@ -43,8 +43,8 @@ function explicitTextMarker(line,markdown){
  const prefix=markdown?/[ \t]{0,3}(?:(?:[-*+]\s+)|(?:\d+[.)]\s+)|(?:>\s*)|(?:\[\s\]\s+))*/:/^\s*/;
  return markerInComment(line.replace(prefix,""));
 }
-function pendingMarkerLines(text,ext){
- const found=new Set(),lines=text.split(/\r?\n/);
+function pendingMarkerLines(lines,ext){
+ const found=new Set();
  if(ext==="json")return found;
  if(ext==="md"||ext==="txt"){
   const markdown=ext==="md";let fence=null,inHtml=false;
@@ -92,7 +92,7 @@ function pendingMarkerLines(text,ext){
  return found;
 }
 function inspectText(path,text,ext){
- const issues=[],notes=[],lines=text.split(/\r?\n/),pendingLines=pendingMarkerLines(text,ext);
+ const issues=[],notes=[],lines=text.split(/\r?\n/),pendingLines=pendingMarkerLines(lines,ext);
  const add=(level,code,detail,line)=>issues.push({level,code,detail,line:line||null});
  lines.forEach((line,i)=>{
   if(pendingLines.has(i+1))add("note","Pendiente","Hay una anotación pendiente en el código",i+1);
@@ -119,7 +119,8 @@ export async function analyzeSnapshot(snapshot,files,{signal}={}){
  if(signal?.aborted)throw Error('Análisis cancelado');
  if(!snapshot||!files||typeof files!=="object")throw new Error("No se recibió una versión válida para analizar");
  const names=Object.keys(files).sort(),byType={},byCategory={},items=[],issues=[];
- let total=0,textCount=0,binaryCount=0,skippedLargeCount=0;
+ let total=0,textCount=0,binaryCount=0,skippedLargeCount=0,unknownCount=0;
+ const largest=[];
  for(let index=0;index<names.length;index++){
   if(signal?.aborted)throw Error('Análisis cancelado');
   if(index>0&&index%16===0){await new Promise(resolve=>setTimeout(resolve,0));if(signal?.aborted)throw Error('Análisis cancelado');}
@@ -133,9 +134,15 @@ export async function analyzeSnapshot(snapshot,files,{signal}={}){
   else if(binary)binaryCount++;
   else skippedLargeCount++;
   for(const issue of report.issues)issues.push({...issue,path});
-  items.push({path,size:bytes.length,...info,isText,isBinary:binary,analysisStatus:isText?'analyzed':binary?'binary-skipped':'size-limit',lines:report.lines,issues:report.issues});
+  const item={path,size:bytes.length,...info,isText,isBinary:binary,analysisStatus:isText?'analyzed':binary?'binary-skipped':'size-limit',lines:report.lines,issues:report.issues};
+  items.push(item);
+  if(!info.known)unknownCount++;
+  let position=largest.findIndex(current=>current.size<item.size);
+  if(position<0)position=largest.length;
+  largest.splice(position,0,item);
+  if(largest.length>5)largest.pop();
  }
- const largest=[...items].sort((a,b)=>b.size-a.size).slice(0,5),unknownCount=items.filter(item=>!item.known).length;
+ 
  return{
   version:snapshot.n??null,message:snapshot.msg||"",fileCount:items.length,totalBytes:total,textCount,binaryCount,skippedLargeCount,
   byType,byCategory,largest,issues,items,unknownCount,createdAt:Date.now(),
