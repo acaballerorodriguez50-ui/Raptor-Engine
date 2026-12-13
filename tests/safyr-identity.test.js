@@ -14,7 +14,7 @@ test('safyrState: cada estado sale de la operación pedida, no de un temporizado
   assert.equal(safyrState('intent', 'analyze'), 'analyzing');
   assert.equal(safyrState('intent', 'create'), 'creating');
   for (const id of ['versions', 'files', 'read-file']) assert.equal(safyrState('intent', id), 'reading', id);\n  for (const id of ['help', 'restore', 'change', 'unknown']) assert.equal(safyrState('intent', id), 'replying', id);
-  for (const id of ['prepare-change', 'accept-change', 'accept-creation', 'confirm-restore']) assert.equal(safyrState('action', id), 'processing', id);
+  assert.equal(safyrState('action', 'prepare-change'), 'preparing');\n  for (const id of ['accept-change', 'accept-creation', 'confirm-restore']) assert.equal(safyrState('action', id), 'processing', id);
   assert.equal(safyrState('action', 'read-file'), 'reading');\n  assert.equal(safyrState('action', 'open-project'), 'switching');\n  assert.equal(safyrState('action', 'prepare-restore'), 'preparing');\n  for (const id of ['reject-change', 'cancel-restore']) assert.equal(safyrState('action', id), 'replying', id);
 });
 
@@ -145,7 +145,7 @@ test('cada estado de actividad tiene una animación propia y no duplica pseudoin
 
 test('el indicador de escritura permanece junto al texto y es legible sin animación', () => {
   assert.match(css, /\.chat-wait\[data-safyr="replying"\] \.chat-state-icon\{animation:safyr-writing/);
-  assert.match(files["chat-ui.js"].content, /Safyr está escribiendo una respuesta/);
+  assert.match(read('chat-ui.js'), /Safyr está escribiendo una respuesta/);
 });
 
 test('el estado de éxito del módulo de aprendizaje conserva su color semántico (verde), no el azul de marca', () => {
