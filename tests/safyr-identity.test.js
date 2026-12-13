@@ -30,7 +30,7 @@ function setup(handle) {
   initChat({ engine: { handle, perform: handle, capabilities: () => ({ local: [], external: [] }) }, getActiveProject: async () => null, onNavigate() {}, doc });
   const log = doc.getElementById('chatLog'), input = doc.getElementById('chatInput');
   const send = async text => { input.value = text; const p = doc.getElementById('chatSend').onclick(); await flush(); return p; };
-  return { log, send, input, workspace: doc.getElementById('chatWorkspace') };
+  return { log, send, input, get workspace() { return doc.getElementById('chatWorkspace'); } };
 }
 const waiting = log => log.children.filter(c => /\bchat-wait\b/.test(c.className));
 
@@ -48,7 +48,7 @@ test('mientras se analiza hay UN mensaje de espera con estado «analyzing» y et
   const last = log.lastElementChild; assert.match(last.textContent, /Análisis listo/); assert.match(last.className, /\bchat-done\b/);
 });
 
-test('una respuesta normal como ayuda oculta el espacio de trabajo anterior', async () => {
+test('la ayuda continúa la conversación sin borrar los detalles de la respuesta anterior', async () => {
   let release;
   const gate = new Promise(resolve => { release = resolve; });
   const { log, send, workspace } = setup(async text => {
@@ -59,9 +59,9 @@ test('una respuesta normal como ayuda oculta el espacio de trabajo anterior', as
   await send('analiza el proyecto'); await flush(); await flush();
   assert.equal(workspace.hidden, false, 'el informe debe abrir el espacio de trabajo');
   await send('ayuda');
-  assert.equal(workspace.hidden, true, 'al enviar una pregunta normal debe ocultarse inmediatamente el panel anterior');
+  assert.equal(workspace.hidden, false, 'los detalles anteriores permanecen dentro de su mensaje');
   release(); await flush(); await flush();
-  assert.equal(workspace.hidden, true, 'la respuesta de ayuda no debe volver a mostrar el panel');
+  assert.equal(workspace.hidden, false, 'la ayuda no altera el resultado anterior');
   assert.match(log.lastElementChild.textContent, /Esta es la ayuda de Raptor/);
 });
 
