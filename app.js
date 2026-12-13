@@ -54,9 +54,9 @@ function renderHealthState(state){const box=$('healthStatus');if(!box)return;box
 async function saveDiagnosticLearning(rows,completedAt){const failed=rows.filter(x=>x[1]==='fail');if(!failed.length)return 'sin fallos nuevos que estudiar';const existing=await listLessons(null);let added=0;for(const [name,,detail] of failed){const ref='auto-diagnostic:'+name.slice(0,180);if(existing.some(x=>x.source?.ref===ref))continue;const issue={code:'autodiagnostico',path:'raptor/selftest.js',detail:name+' '+(detail||'')},related=await findRelevantLessons(null,issue),historical=await findHistoricalLessons(null,issue),relatedNote=related.length?' Conocimientos relacionados: '+related.map(x=>x.title+' ('+x.status+')').join('; '):' No se encontró conocimiento previo suficientemente relacionado.',historyNote=historical.length?' Antecedentes fallidos o sustituidos: '+historical.map(x=>x.title+' ('+x.status+')').join('; '):'';await saveLesson({scope:'reusable',author:'raptor-generated',source:{type:'manual',ref,context:'Autodiagnóstico automático de Raptor Engine · '+new Date(completedAt).toISOString()},status:'experimental',confidence:'low',title:'Autodiagnóstico: '+name.slice(0,95),summary:'Observación automática pendiente de investigación.',problem:'Una comprobación interna de Raptor Engine terminó con estado fallido.',observations:'Prueba: '+name+'. Resultado: fallido. Detalle: '+(detail||'Sin detalle')+'. Fecha: '+new Date(completedAt).toISOString()+'.'+relatedNote+historyNote,hypotheses:'La causa todavía no está confirmada. Hay que reproducir el fallo y examinar evidencias antes de atribuirle una causa.'+relatedNote+historyNote,solution:'No se aplicó ninguna reparación. Investigar el componente afectado y preparar una propuesta revisable.',tests:'El autodiagnóstico detectó el fallo. Hace falta una comprobación posterior que confirme la causa y cualquier solución.',limitations:'Esta observación no demuestra la causa ni constituye una solución verificada. Raptor no puede marcarla como conocimiento verificado por sí solo.',tags:['raptor-health','autodiagnostico','fallo-recurrente']});added++}return added?added+' observación(es) experimental(es) añadida(s) a la memoria':'los fallos ya estaban registrados; no se duplicaron'}
 function collectDiagnosticResults(result){
  const uiChecks=[
-  ['Interfaz: menú inferior plegable con Chat, Inicio, Proyectos y Configuración',()=>{const items=$('bottomNavItems'),toggle=$('bottomNavToggle');return Boolean(items&&toggle&&$('navChat')&&$('navTools')&&$('navProjects')&&$('navSettings')&&toggle.getAttribute('aria-controls')==='bottomNavItems'&&items.querySelectorAll('button').length===4)}],
+  ['Interfaz: navegación lateral con Chat, proyectos, trabajo, actividad, herramientas y configuración',()=>{const drawer=$('chatDrawer'),toggle=$('chatDrawerOpen');return Boolean(drawer&&toggle&&$('chatDrawerClose')&&drawer.querySelectorAll('[data-chat-nav]').length===6&&toggle.getAttribute('aria-controls')==='chatDrawer')}],
   ['Interfaz: identificadores HTML únicos',()=>{const ids=[...document.querySelectorAll('[id]')].map(x=>x.id);return ids.length===new Set(ids).size}],
-  ['Interfaz: menú general y Configuración accesibles',()=>{const b=$('menuToggle'),m=$('globalMenu');return Boolean(b&&m&&b.getAttribute('aria-controls')==='globalMenu'&&$('settingsOpen')&&$('settingsScreen'))}],
+  ['Interfaz: Configuración y Registro de actividad accesibles desde el panel lateral',()=>Boolean($('settingsOpen')&&$('logsOpen')&&$('settingsScreen')&&$('chatDrawer')?.querySelector('[data-chat-nav="settings"]')&&$('chatDrawer')?.querySelector('[data-chat-nav="logs"]'))],
   ['Interfaz: galería horizontal con ajuste de desplazamiento',()=>{const el=$('cards');if(!el)return false;const css=getComputedStyle(el);return css.overflowX==='auto'&&css.scrollSnapType.includes('x')&&Boolean($('projectDots'))}],
   ['Interfaz: menú contextual horizontal al final del espacio de trabajo',()=>{const nav=$('workspaceNav'),last=$('workspaceChanges');if(!nav||!last)return false;const css=getComputedStyle(nav);return Boolean(last.compareDocumentPosition(nav)&Node.DOCUMENT_POSITION_FOLLOWING)&&css.overflowX==='auto'}],
   ['Interfaz: sin desbordamiento horizontal de página',()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1]
@@ -150,17 +150,10 @@ async function openProject(id,fromPop){if(busy)return out('Espera un momento: ha
  }finally{busy=false}}
 async function goHome(){if(busy)return out('Espera un momento: hay otra operación en curso.');if(assistantEditor.hasUnsaved()&&!confirm('Hay cambios sin guardar en el editor. Si vuelves a Mis proyectos, se descartarán. ¿Continuar?'))return;projectAnalysis.clear();pid=null;++seq;out('');history.replaceState(null,'');show('home');await renderHome();await status()}
 $('navProjects').onclick=safe(()=>goHome());
-$('navChat').onclick=safe(()=>{if(busy)return out('Espera un momento: hay una operación en curso.');if(currentView!=='chat')history.pushState({v:'chat'},'');show('chat')});
-$('navTools').onclick=safe(()=>{if(busy)return out('Espera un momento: hay una operación en curso.');if(currentView!=='tools')history.pushState({v:'tools'},'');show('tools')});
+
 const closeGlobalMenu=()=>{const m=$('globalMenu'),b=$('menuToggle');if(m)m.hidden=true;if(b)b.setAttribute('aria-expanded','false')};
-$('menuToggle').onclick=()=>{const m=$('globalMenu'),b=$('menuToggle');m.hidden=!m.hidden;b.setAttribute('aria-expanded',String(!m.hidden))};
+
 $('settingsOpen').onclick=()=>{settingsReturn=currentView;closeGlobalMenu();history.pushState({v:'settings',returnView:settingsReturn},'');show('settings');void status()};
-$('navSettings').onclick=()=>{$('settingsOpen').click();closeBottomNav()}; 
-const bottomNav=$('bottomNav'),bottomNavToggle=$('bottomNavToggle'),bottomNavItems=$('bottomNavItems');
-function closeBottomNav(){if(!bottomNav||!bottomNavToggle||!bottomNavItems)return;bottomNav.classList.add('is-collapsed');document.body.classList.remove('bottom-nav-expanded');bottomNavItems.hidden=true;bottomNavToggle.setAttribute('aria-expanded','false');bottomNavToggle.setAttribute('aria-label','Desplegar navegación')}
-function toggleBottomNav(){const open=bottomNavItems.hidden;bottomNavItems.hidden=!open;bottomNav.classList.toggle('is-collapsed',!open);document.body.classList.toggle('bottom-nav-expanded',open);bottomNavToggle.setAttribute('aria-expanded',String(open));bottomNavToggle.setAttribute('aria-label',open?'Plegar navegación':'Desplegar navegación')}
-bottomNavToggle.onclick=toggleBottomNav;
-for(const id of ['navChat','navTools','navProjects'])$(id).addEventListener('click',closeBottomNav);
 
 $('settingsBack').onclick=()=>{if(history.state?.v==='settings')history.back();else show(settingsReturn)};
 async function showActivityLog({detailed=false}={}){
@@ -169,7 +162,7 @@ async function showActivityLog({detailed=false}={}){
  out(heading+'\n'+(rows.map(x=>new Date(x.t).toLocaleTimeString()+' '+x.lv+' '+x.m).join('\n')||'El registro está vacío.'));
 }
 $('logsOpen').onclick=()=>{closeGlobalMenu();history.pushState({v:'tools'},'');show('tools');void guard(()=>showActivityLog())()};
-document.addEventListener('click',e=>{if(!e.target.closest('#globalMenu')&&!e.target.closest('#menuToggle'))closeGlobalMenu()});
+
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)status().catch(e=>V.log('warn','No se pudo actualizar el estado de almacenamiento: '+e.message))});
 $('back').onclick=safe(()=>{if(history.state&&history.state.v==='work')history.back();else return goHome()});
 addEventListener('popstate',e=>safe(async()=>{const s=e.state;if(busy){history.pushState({v:'work',id:pid},'');return out('Espera un momento: hay otra operación en curso.')}
@@ -572,7 +565,7 @@ const chatTools={
  rejectChange:()=>changeFlow.reject(),
  async openClassic(section){if(section!=='projects')throw Error('Destino de navegación no reconocido.');await goHome()}
 };
-chatController=initChat({engine:createChatEngine(chatTools),getActiveProject:chatTools.activeProject,onNavigate:t=>{if(t==='projects')void goHome();else if(t==='settings')$('settingsOpen').click();else if(t==='logs')$('logsOpen').click();else if(t==='tools')$('navTools').click()}});
+chatController=initChat({engine:createChatEngine(chatTools),getActiveProject:chatTools.activeProject,onNavigate:t=>{if(t==='chat'){if(currentView!=='chat')history.pushState({v:'chat'},'');show('chat')}else if(t==='projects')void goHome();else if(t==='work'){if(pid){if(currentView!=='work')history.pushState({v:'work',id:pid},'');show('work')}else{void goHome().then(()=>out('Abre un proyecto para entrar en su espacio de trabajo.'))}}else if(t==='settings')$('settingsOpen').click();else if(t==='logs')$('logsOpen').click();else if(t==='tools')$('navTools')?.click()||show('tools')}});
 document.addEventListener('raptor-legacy-imported',event=>{if(event.detail?.projectId===pid&&currentView==='work')void renderWork().then(()=>out(event.detail.duplicateImport?'Esta copia ya estaba migrada. No se añadieron duplicados.':'Migración completada: '+event.detail.filesAdded+' archivo(s) y '+event.detail.lessonsAdded+' lección(es) experimental(es).'))});
 async function refreshPatchFiles(id=pid,generation=seq){
  const sel=$('patchFile');
