@@ -45,10 +45,10 @@ export async function inspectFiles(sid,{maxTextBytes=1024*1024}={}){
 export async function readMany(sid,paths,{maxBytesPerFile=LIM.one,maxTotalBytes=LIM.total}={}){
  if(!Array.isArray(paths)||!paths.length)throw Error('Selecciona al menos un archivo.');
  if(!Number.isSafeInteger(maxBytesPerFile)||maxBytesPerFile<0||maxBytesPerFile>LIM.one||!Number.isSafeInteger(maxTotalBytes)||maxTotalBytes<0||maxTotalBytes>LIM.total)throw Error('Límites de lectura no válidos.');
- const{tree}=await checkedTree(sid),unique=[...new Set(paths)],hashes=new Set();
- for(const path of unique){if(typeof path!=='string'||!own(tree,path))throw Error('El archivo no existe en esa versión: '+String(path).slice(0,100));hashes.add(tree[path])}
+ const{tree}=await checkedTree(sid),unique=[...new Set(paths)],hashes=new Set(),hashCounts=new Map();
+ for(const path of unique){if(typeof path!=='string'||!own(tree,path))throw Error('El archivo no existe en esa versión: '+String(path).slice(0,100));const hash=tree[path];hashes.add(hash);hashCounts.set(hash,(hashCounts.get(hash)||0)+1)}
  const blobs=await db.tx(['blobs'],async o=>{const out=nul();for(const hash of hashes)out[hash]=await o.blobs.get(hash);return out},'readonly'),verified=nul();let total=0;
- for(const hash of hashes){const raw=blobs[hash];if(!raw)throw Error('Falta contenido de uno de los archivos seleccionados.');const size=raw.byteLength??raw.length??0;if(size>maxBytesPerFile||(total+=size)>maxTotalBytes)throw Error('Los archivos seleccionados superan el límite de lectura permitido.');const bytes=new Uint8Array(raw);if(await sha(bytes)!==hash)throw Error('Archivo dañado en el contexto seleccionado.');verified[hash]=bytes}
+ for(const hash of hashes){const raw=blobs[hash];if(!raw)throw Error('Falta contenido de uno de los archivos seleccionados.');const size=raw.byteLength??raw.length??0,weightedSize=size*(hashCounts.get(hash)||1);if(size>maxBytesPerFile||(total+=weightedSize)>maxTotalBytes)throw Error('Los archivos seleccionados superan el límite de lectura permitido.');const bytes=raw instanceof Uint8Array?raw:new Uint8Array(raw);if(await sha(bytes)!==hash)throw Error('Archivo dañado en el contexto seleccionado.');verified[hash]=bytes}
  const files=nul();for(const path of unique)files[path]=verified[tree[path]].slice();return files;
 }
 export async function inspectSnapshot(s,pid,allowLegacy=false){
