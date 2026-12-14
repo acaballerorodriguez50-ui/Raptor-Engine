@@ -1,3 +1,4 @@
+import { loadAnalyzerPlugin } from "./analyzer-plugins.js";
 // Analizador local inicial de Raptor Engine.
 // Es deliberadamente determinista: reconoce archivos y señala patrones revisables.
 // No ejecuta código ni afirma sustituir a un compilador o auditor de seguridad.
@@ -119,7 +120,7 @@ export function classifyFile(path){
 function normalizeFinding(issue,path,sourceText){
  const code=String(issue.code||'Hallazgo');
  const ruleSlug=code.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'general';
- const category=code==='JSON inválido'||code==='Llaves CSS'?'syntax':
+ const category=['JSON inválido','Llaves CSS','JavaScript inválido'].includes(code)?'syntax':
   code==='Codificación inválida'?'input-integrity':
   ['Eval','Conexión externa','Evento HTML'].includes(code)?'security-review':
   code==='Pendiente'||code==='Depuración'||code==='Consola'?'maintainability':'review';
@@ -132,12 +133,12 @@ function normalizeFinding(issue,path,sourceText){
   ruleId:'raptor.'+ruleSlug,
   category,
   severity,
-  location:{startLine:line,endLine:line},
+  location:{startLine:line,endLine:line,...(Number.isSafeInteger(issue.column)&&issue.column>=0?{startColumn:issue.column+1,endColumn:issue.column+1}:{})},
   evidence,
   evidenceTruncated:typeof sourceLine==='string'&&sourceLine.length>240,
   explanation:String(issue.detail||code),
-  confidence:code==='JSON inválido'?'high':'medium',
-  method:code==='JSON inválido'?'parser':'static-heuristic'
+  confidence:['JSON inválido','JavaScript inválido'].includes(code)?'high':'medium',
+  method:['JSON inválido','JavaScript inválido'].includes(code)?'parser':'static-heuristic'
  };
 }
 export async function analyzeSnapshot(snapshot,files,{signal}={}){
@@ -166,7 +167,20 @@ export async function analyzeSnapshot(snapshot,files,{signal}={}){
     analysisStatus='encoding-invalid';
     report.issues.push({level:'review',code:'Codificación inválida',detail:'El archivo contiene bytes que no forman texto UTF-8 válido; se omitió su análisis para evitar interpretar contenido alterado.',line:null});
    }
-   if(analysisStatus==='analyzed'){sourceText=decoded;report=inspectText(path,decoded,info.extension);textCount++}
+   if(analysisStatus==='analyzed'){
+    sourceText=decoded;report=inspectText(path,decoded,info.extension);
+    if(["js","mjs","cjs"].includes(info.extension)){
+     try{
+      const plugin=await loadAnalyzerPlugin("javascript-acorn");
+      const parsed=plugin.analyze(decoded,{path,signal});
+      report.issues.push(...parsed.issues);
+     }catch(error){
+      if(signal?.aborted)throw Error('Análisis cancelado');
+      report.issues.push({level:"review",code:"Complemento JavaScript no disponible",detail:"No se pudo cargar el analizador sintáctico local: "+String(error?.message||error),line:null});
+     }
+    }
+    textCount++;
+   }
   }
   const normalizedIssues=report.issues.map(issue=>normalizeFinding({...issue,path},path,sourceText));
   issues.push(...normalizedIssues);
@@ -182,7 +196,7 @@ export async function analyzeSnapshot(snapshot,files,{signal}={}){
  return{
   version:snapshot.n??null,message:snapshot.msg||"",fileCount:items.length,totalBytes:total,textCount,binaryCount,skippedLargeCount,invalidEncodingCount,
   byType,byCategory,largest,issues,items,unknownCount,createdAt:Date.now(),
-  limitations:["Análisis estático inicial: no ejecuta el proyecto.","No comprueba la sintaxis completa ni resuelve dependencias.","Los formatos no reconocidos solo reciben comprobaciones genéricas.","Los archivos binarios, textos mayores de 1 MiB y archivos con UTF-8 inválido no se inspeccionan.","Los avisos son pistas para revisión, no pruebas de que exista un error."]
+  limitations:["Análisis estático: no ejecuta el proyecto.","JavaScript .js/.mjs/.cjs usa el complemento local Acorn 8.15.0; JSX y TypeScript todavía no tienen parser especializado.","No resuelve dependencias ni imports entre archivos.","Los formatos sin complemento especializado reciben comprobaciones parciales o genéricas.","Los archivos binarios, textos mayores de 1 MiB y archivos con UTF-8 inválido no se inspeccionan.","Los avisos heurísticos son pistas para revisión, no pruebas de que exista un error."]
  };
 }
 export const formatBytes=n=>n<1024?n+" B":n<1048576?(n/1024).toFixed(1)+" KB":(n/1048576).toFixed(2)+" MB";
