@@ -118,14 +118,14 @@ export function classifyFile(path){
 }
 function normalizeFinding(issue,path,sourceText){
  const code=String(issue.code||'Hallazgo');
- const ruleSlug=code.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'general';
+ const ruleSlug=code.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'general';
  const category=code==='JSON inválido'||code==='Llaves CSS'?'syntax':
   code==='Codificación inválida'?'input-integrity':
   ['Eval','Conexión externa','Evento HTML'].includes(code)?'security-review':
   code==='Pendiente'||code==='Depuración'||code==='Consola'?'maintainability':'review';
  const severity=issue.level==='error'?'error':issue.level==='review'?'warning':'info';
  const line=Number.isSafeInteger(issue.line)&&issue.line>0?issue.line:null;
- const sourceLine=line&&typeof sourceText==='string'?sourceText.split(/\\r?\\n/)[line-1]??null:null;
+ const sourceLine=line&&typeof sourceText==='string'?sourceText.split(/\r?\n/)[line-1]??null:null;
  const evidence=typeof sourceLine==='string'?sourceLine.slice(0,240):null;
  return{
   ...issue,
