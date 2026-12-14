@@ -7,7 +7,7 @@ import vm from 'node:vm';
 import * as db from '../db.js';
 import * as V from '../vcs.js';
 import { classify, createChatEngine, describeCapabilities, MAX_INPUT } from '../chat-engine.js';
-import { initChat, safyrState } from '../chat-ui.js';
+import { initChat, raptorState } from '../chat-ui.js';
 import { createForgeFlow } from '../forge-flow.js';
 import { createChangeFlow } from '../change-flow.js';
 import { preparePatch } from '../patch.js';
@@ -20,17 +20,17 @@ import { makeDoc, CHAT_IDS } from './helpers/fake-dom.js';
 const enc = new TextEncoder();
 beforeEach(async () => { await db.close(); db.use(db.TEMP + randomUUID().replaceAll('-', '')); });
 
-// ---------- Estados visuales reales de Safyr ----------
-test('Safyr distingue análisis, escritura, lectura, preparación y ejecución según la acción real',()=>{
-  assert.equal(safyrState('intent','analyze'),'analyzing');
-  assert.equal(safyrState('intent','unknown'),'replying');
-  assert.equal(safyrState('intent','read-file'),'reading');
-  assert.equal(safyrState('intent','change'),'preparing');
-  assert.equal(safyrState('intent','create'),'creating');
-  assert.equal(safyrState('action','prepare-change'),'preparing');
-  assert.equal(safyrState('action','read-file'),'reading');
-  assert.equal(safyrState('action','open-project'),'switching');
-  assert.equal(safyrState('action','confirm-restore'),'processing');
+// ---------- Estados visuales reales de Raptor ----------
+test('Raptor distingue análisis, escritura, lectura, preparación y ejecución según la acción real',()=>{
+  assert.equal(raptorState('intent','analyze'),'analyzing');
+  assert.equal(raptorState('intent','unknown'),'replying');
+  assert.equal(raptorState('intent','read-file'),'reading');
+  assert.equal(raptorState('intent','change'),'preparing');
+  assert.equal(raptorState('intent','create'),'creating');
+  assert.equal(raptorState('action','prepare-change'),'preparing');
+  assert.equal(raptorState('action','read-file'),'reading');
+  assert.equal(raptorState('action','open-project'),'switching');
+  assert.equal(raptorState('action','confirm-restore'),'processing');
 });
 
 // ---------- Clasificador determinista ----------
