@@ -275,3 +275,29 @@ body:has(#chatScreen:not([hidden])) .chat-go-work[hidden]{display:none}
   body:has(#chatScreen:not([hidden])) .chat-top{justify-content:space-between;padding-left:54px;padding-right:12px}
   body:has(#chatScreen:not([hidden])) .chat-project{max-width:54vw;text-align:left}
 }
+
+
+/* CABALLERO — emblema y bienvenida de inicio */
+.predator-welcome{
+ background:radial-gradient(ellipse at 50% 44%,#1a1a1a 0%,#101010 48%,#090909 100%);
+}
+.predator-welcome:before{opacity:.08;background:repeating-linear-gradient(0deg,transparent 0 4px,#fff 5px,transparent 6px)}
+.predator-welcome:after{background:linear-gradient(90deg,transparent,#d62828,transparent);opacity:.9}
+.welcome-stage{
+ border-color:#383838;border-left-color:#d62828;
+ background:linear-gradient(135deg,#191919f5,#0d0d0df5 75%);
+ box-shadow:0 24px 70px #000b,inset 0 1px #ffffff0b;
+}
+.welcome-stage:after{background:linear-gradient(90deg,#d62828,#777 55%,transparent)}
+.welcome-emblem{filter:drop-shadow(0 0 16px #d6282855)}
+.welcome-copy{color:#f5f5f5}
+.welcome-kicker,.welcome-signature span+span{color:#d62828}
+.welcome-signature{color:#999}
+.welcome-skip{border-color:#444;background:#171717;color:#f5f5f5}
+.welcome-skip:focus-visible{outline-color:#d62828}
+.welcome-progress{background:#ffffff12}
+.welcome-progress span{background:#d62828}
+.command-hero>img{filter:drop-shadow(0 0 18px #d6282840)}
+@media(prefers-reduced-motion:reduce){
+ .welcome-emblem,.welcome-copy,.welcome-progress span{animation:none}
+}
