@@ -159,3 +159,19 @@ test('explica el estado de análisis de cada archivo y los formatos no reconocid
   assert.equal(byPath['image.png'].analysisStatus, 'binary-skipped');
   assert.equal(byPath['image.png'].isBinary, true);
 });
+
+test('omite texto con UTF-8 inválido y lo informa sin sustituir bytes', async () => {
+  const report = await analyzeSnapshot({n:8}, {
+    'src/broken.js': Uint8Array.from([0x63, 0x6f, 0x6e, 0x73, 0x74, 0x20, 0xff, 0x3b]),
+    'src/valid.js': bytes('const ok = true;')
+  });
+  const broken = report.items.find(item => item.path === 'src/broken.js');
+
+  assert.equal(report.textCount, 1);
+  assert.equal(report.invalidEncodingCount, 1);
+  assert.equal(broken.analysisStatus, 'encoding-invalid');
+  assert.equal(broken.isText, false);
+  assert.equal(broken.lines, null);
+  assert.ok(broken.issues.some(issue => issue.code === 'Codificación inválida'));
+  assert.ok(report.issues.some(issue => issue.path === 'src/broken.js'));
+});
