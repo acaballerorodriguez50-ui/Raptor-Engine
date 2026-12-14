@@ -23,11 +23,8 @@ on:
       - 'chat-engine.js'
       - 'chat-ui.js'
       - 'change-flow.js'
-      - 'safyr-identity.css'
       - 'caballero-identity.css'
-      - 'safyr-emblem-192.webp'
-      - 'safyr-avatar-128.webp'
-      - 'safyr-wings.svg'
+      - 'caballero-mark.svg'
       - 'patch.js'
       - 'learning.js'
       - 'learning-ui.js'
@@ -82,7 +79,7 @@ jobs:
       - name: Preparar archivos de la aplicación
         run: |
           mkdir site
-          cp index.html app.js assistant-editor.js coding-assistant-adapter.js coding-assistant-ui.js legacy-assistant-import.js db.js vcs.js zip.js selftest.js analyzer.js project-analysis.js repair-workflow.js patch.js forge.js forge-flow.js chat-engine.js chat-ui.js change-flow.js learning.js learning-ui.js raptor-core.js github-import.js security.js welcome.js workspace-ui.js sw.js manifest.json raptor.css raptor-predator-core.css raptor-mark.svg raptor-predator-core.svg raptor-maskable.svg raptor-predator-core-192.png raptor-predator-core-512.png safyr-identity.css caballero-identity.css safyr-emblem-192.webp safyr-avatar-128.webp safyr-wings.svg site/
+          cp index.html app.js assistant-editor.js coding-assistant-adapter.js coding-assistant-ui.js legacy-assistant-import.js db.js vcs.js zip.js selftest.js analyzer.js project-analysis.js repair-workflow.js patch.js forge.js forge-flow.js chat-engine.js chat-ui.js change-flow.js learning.js learning-ui.js raptor-core.js github-import.js security.js welcome.js workspace-ui.js sw.js manifest.json raptor.css raptor-predator-core.css raptor-mark.svg raptor-predator-core.svg raptor-maskable.svg raptor-predator-core-192.png raptor-predator-core-512.png caballero-identity.css caballero-mark.svg site/
           touch site/.nojekyll
       - name: Configurar GitHub Pages
         uses: actions/configure-pages@v5
