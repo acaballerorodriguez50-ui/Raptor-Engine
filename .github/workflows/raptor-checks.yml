@@ -35,3 +35,19 @@ jobs:
         run: npm test
       - name: Preparar salida Cloudflare Pages sin publicar
         run: npm run pages:build
+      - name: Instalar empaquetador temporal para CABALLERO
+        if: github.ref == 'refs/heads/work/raptor-caballero-interface-2026-12-13'
+        run: npm install --no-save --package-lock=false --no-audit --no-fund esbuild@0.24.2
+      - name: Generar prueba autónoma CABALLERO para Android
+        if: github.ref == 'refs/heads/work/raptor-caballero-interface-2026-12-13'
+        run: node scripts/build-android-preview.mjs preview
+      - name: Guardar prueba CABALLERO para descargar
+        if: github.ref == 'refs/heads/work/raptor-caballero-interface-2026-12-13'
+        uses: actions/upload-artifact@v4
+        with:
+          name: CABALLERO-ANDROID-PRUEBA
+          path: |
+            preview/Raptor_CABALLERO_PRUEBA.html
+            preview/CABALLERO_estados_PREVIEW.html
+          if-no-files-found: error
+          retention-days: 7
