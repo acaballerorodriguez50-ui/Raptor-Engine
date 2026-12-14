@@ -4,9 +4,9 @@ import test from 'node:test';
 const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
 const [html,css,welcome,sw]=await Promise.all(['index.html','raptor-predator-core.css','welcome.js','sw.js'].map(read));
 const manifest=JSON.parse(await read('manifest.json'));
-test('la bienvenida es una pantalla completa con el emblema a la izquierda y el mensaje a la derecha',()=>{
+test('la bienvenida muestra el emblema CABALLERO a la izquierda y el mensaje a la derecha',()=>{
  assert.match(html,/id="predatorWelcome"/);
- assert.match(html,/<img class="welcome-emblem" src="safyr-emblem-192\.webp"/);
+ assert.match(html,/<img class="welcome-emblem" src="caballero-mark\.svg"/);
  assert.match(html,/TU TALLER DIGITAL/);
  assert.match(html,/Piensa en grande\. Trabaja con calma\. Construye algo extraordinario\./);
  assert.match(html,/Raptor mantiene tus proyectos organizados y protegidos mientras tú te concentras en crear\./);
@@ -18,7 +18,7 @@ test('la bienvenida se puede omitir, respeta movimiento reducido y se cierra sol
  assert.match(html,/id="welcomeSkip"/);
  assert.match(welcome,/addEventListener\('click',close/);
  assert.match(welcome,/prefers-reduced-motion: reduce/);
- assert.match(welcome,/reduced\?900:4300/);
+ assert.match(welcome,/reduced\?0:900/);
 });
 test('favicon y manifiesto usan el mismo emblema Raptor',()=>{
  assert.match(html,/rel="icon" type="image\/svg\+xml" href="raptor-predator-core\.svg"/);
