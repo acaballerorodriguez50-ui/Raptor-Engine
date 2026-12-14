@@ -1,3 +1,4 @@
 Marcador técnico para activar la vista previa temporal de CABALLERO en Cloudflare Pages.
 No forma parte de la versión principal.
 Actualización de vista previa: comodidad de trabajo CABALLERO.
+Validación de caché r46 actualizada.
