@@ -3,13 +3,13 @@
 import { MAX_FRAGMENT } from './change-flow.js';
 import { classify } from './chat-engine.js';
 const MAX_MESSAGES = 60, MAX_ISSUES_SHOWN = 100, MAX_FILE_CHARS = 20000;
-// Estados visuales de Safyr. Solo existen mientras se espera una operación real del motor; el CSS los dibuja con data-safyr.
-const SAFYR_LABELS = { replying: 'Raptor está escribiendo una respuesta…', analyzing: 'Raptor está analizando el proyecto…', processing: 'Raptor está ejecutando una tarea…', creating: 'Raptor está preparando una propuesta…', preparing: 'Raptor está preparando un cambio…', reading: 'Raptor está consultando los datos…', switching: 'Raptor está cambiando de proyecto…', error: 'Raptor no pudo completar la operación.' };
-const SAFYR_ICONS = { replying: '✎', analyzing: '⌕', processing: '⚙', creating: '✧', preparing: '✧', reading: '▤', switching: '⇄', error: '!' };
+// Estados visuales de Raptor. Solo existen mientras se espera una operación real del motor; el CSS los dibuja con data-raptor.
+const RAPTOR_LABELS = { replying: 'Raptor está escribiendo una respuesta…', analyzing: 'Raptor está analizando el proyecto…', processing: 'Raptor está ejecutando una tarea…', creating: 'Raptor está preparando una propuesta…', preparing: 'Raptor está preparando un cambio…', reading: 'Raptor está consultando los datos…', switching: 'Raptor está cambiando de proyecto…', error: 'Raptor no pudo completar la operación.' };
+const RAPTOR_ICONS = { replying: '✎', analyzing: '⌕', processing: '⚙', creating: '✧', preparing: '✧', reading: '▤', switching: '⇄', error: '!' };
 const PROCESSING_ACTIONS = new Set(['prepare-change', 'accept-change', 'accept-creation', 'confirm-restore']);
 const READING_ACTIONS = new Set(['read-file']);
 // Cada indicador corresponde a una operación real reconocida por el motor, no a una animación decorativa.
-export function safyrState(kind, id) {
+export function raptorState(kind, id) {
   if (kind === 'action') {
     if (PROCESSING_ACTIONS.has(id)) return id === 'prepare-change' ? 'preparing' : 'processing';
     if (READING_ACTIONS.has(id)) return 'reading';
@@ -38,9 +38,9 @@ export function initChat({ engine, getActiveProject, onNavigate, doc = document 
   function addMessage(role, text, extra = {}) {
     const box = el('div', 'chat-msg chat-' + role + (extra.error ? ' chat-error' : '') + (extra.state ? ' chat-wait' : ''));
     if (extra.state) {
-      box.dataset.safyr = extra.state;
+      box.dataset.raptor = extra.state;
       box.setAttribute('role', 'status');
-      box.append(el('span', 'chat-state-icon', SAFYR_ICONS[extra.state] || '…'));
+      box.append(el('span', 'chat-state-icon', RAPTOR_ICONS[extra.state] || '…'));
     }
     box.append(el('p', extra.state ? 'chat-state-label' : '', text));
     if (extra.actions?.length) box.append(actionRow(extra.actions));
@@ -178,8 +178,8 @@ export function initChat({ engine, getActiveProject, onNavigate, doc = document 
     const inWorkspace = result.view && WORKSPACE_ACTIONS.has(result.view.kind);
     const box = addMessage('assistant', result.text, { error: result.error, actions: inWorkspace ? [] : result.actions });
     // Completado: un destello único (la animación se reproduce una sola vez al crearse el mensaje); los errores no lo reciben.
-    if (!result.error) { box.className += ' chat-done'; box.dataset.safyr = 'completed'; box.append(el('span', 'chat-state-icon chat-state-complete', '✓')); }
-    else { box.dataset.safyr = 'error'; box.append(el('span', 'chat-state-icon chat-state-error', SAFYR_ICONS.error)); }
+    if (!result.error) { box.className += ' chat-done'; box.dataset.raptor = 'completed'; box.append(el('span', 'chat-state-icon chat-state-complete', '✓')); }
+    else { box.dataset.raptor = 'error'; box.append(el('span', 'chat-state-icon chat-state-error', RAPTOR_ICONS.error)); }
     if (result.view?.kind === 'capabilities') {
       // La ayuda forma parte de la conversación central, no de un panel separado al pie del chat.
       const caps = result.view.capabilities;
@@ -203,21 +203,21 @@ export function initChat({ engine, getActiveProject, onNavigate, doc = document 
   async function withBusy(work, state = 'replying') {
     if (sending) return;
     setBusy(true);
-    const wait = addMessage('assistant', SAFYR_LABELS[state] || SAFYR_LABELS.replying, { state });
+    const wait = addMessage('assistant', RAPTOR_LABELS[state] || RAPTOR_LABELS.replying, { state });
     try { const result = await work(); wait.remove(); present(result); await refreshProject(); }
-    catch (error) { wait.remove(); const failed = addMessage('assistant', 'No se pudo completar: ' + (error?.message || 'error inesperado'), { error: true }); failed.dataset.safyr = 'error'; failed.setAttribute('role', 'alert'); failed.append(el('span', 'chat-state-icon chat-state-error', SAFYR_ICONS.error)); }
+    catch (error) { wait.remove(); const failed = addMessage('assistant', 'No se pudo completar: ' + (error?.message || 'error inesperado'), { error: true }); failed.dataset.raptor = 'error'; failed.setAttribute('role', 'alert'); failed.append(el('span', 'chat-state-icon chat-state-error', RAPTOR_ICONS.error)); }
     finally { setBusy(false); input.focus?.(); }
   }
   async function runAction(action, echo = false) {
     if (echo) addMessage('user', action.label || action.id);
-    await withBusy(() => engine.perform(action), safyrState('action', action.id));
+    await withBusy(() => engine.perform(action), raptorState('action', action.id));
   }
   async function submit() {
     const text = input.value.trim();
     if (!text || sending) return;
     input.value = '';
     addMessage('user', text);
-    await withBusy(() => engine.handle(text), safyrState('intent', classify(text).intent));
+    await withBusy(() => engine.handle(text), raptorState('intent', classify(text).intent));
   }
   sendButton.onclick = () => void submit();
   input.onkeydown = event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void submit(); } };
