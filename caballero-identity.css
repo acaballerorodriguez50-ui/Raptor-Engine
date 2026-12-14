@@ -22,7 +22,7 @@ html,body{background:#090909;color:#f5f5f5}
 body{max-width:1080px;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right));}
 header{border-bottom-color:#303030}
 header h1{letter-spacing:.015em}
-header h1::before{background-image:none;background:#d62828;border-radius:5px;clip-path:polygon(50% 0,92% 18%,86% 72%,50% 100%,14% 72%,8% 18%);width:30px;height:32px;flex-basis:30px}
+header h1::before{background:#111 url('caballero-mark.svg') center/contain no-repeat;border:1px solid #454545;border-radius:7px;width:32px;height:32px;flex-basis:32px;clip-path:none}
 section,.card,details,.coding-assistant,.editor-panel{background:#151515;border-color:#303030;border-radius:12px;box-shadow:none}
 .card{background:#151515}
 button,input[type=text],select,textarea{background:#202020;color:#f5f5f5;border-color:#414141;border-radius:10px}
@@ -232,9 +232,8 @@ body:has(#chatScreen:not([hidden])) .chat-project::before{content:"CABALLERO"}
 }
 
 body:has(#chatScreen:not([hidden])) .chat-assistant::before{
-  content:"R";display:grid;place-items:center;background:#d62828!important;
-  background-image:none!important;color:#fff;font-size:16px;font-weight:850;
-  letter-spacing:-.04em;filter:none;
+  content:"";display:block;background:#111 url('caballero-mark.svg') center/contain no-repeat!important;
+  border:1px solid #713030;border-radius:9px;filter:none;
 }
 body:has(#chatScreen:not([hidden])) .chat-state-complete{color:#fff;border-color:#5a5a5a;background:#292929}
 body:has(#chatScreen:not([hidden])) .chat-actions button,
