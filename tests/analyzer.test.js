@@ -199,3 +199,21 @@ test('normaliza hallazgos con regla, severidad, ubicación, evidencia y método'
   assert.equal(jsonIssue.method, 'parser');
   assert.equal(report.items.find(item => item.path === 'src/app.js').issues[0].ruleId, 'raptor.eval');
 });
+
+test('respeta el límite exacto de 1 MiB y acota la evidencia de líneas extensas', async () => {
+  const exactLimit = new Uint8Array(1024 * 1024).fill(65);
+  const longLine = 'debugger; ' + 'x'.repeat(400);
+  const report = await analyzeSnapshot({n:10}, {
+    'boundary.txt': exactLimit,
+    'src/long.js': bytes(longLine)
+  });
+  const boundary = report.items.find(item => item.path === 'boundary.txt');
+  const finding = report.issues.find(issue => issue.code === 'Depuración');
+
+  assert.equal(boundary.analysisStatus, 'analyzed');
+  assert.equal(boundary.isText, true);
+  assert.equal(report.textCount, 2);
+  assert.equal(finding.evidence.length, 240);
+  assert.equal(finding.evidenceTruncated, true);
+  assert.equal(finding.path, 'src/long.js');
+});
