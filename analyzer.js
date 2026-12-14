@@ -1,3 +1,4 @@
+import { loadAnalyzerPlugin } from "./analyzer-plugins.js";
 // Analizador local inicial de Raptor Engine.
 // Es deliberadamente determinista: reconoce archivos y señala patrones revisables.
 // No ejecuta código ni afirma sustituir a un compilador o auditor de seguridad.
@@ -18,7 +19,8 @@ const CATS={
  "Escena Godot":"Motor/juego","Recurso Godot":"Motor/juego","Proyecto Godot":"Motor/juego","Escena Unity":"Motor/juego",
  "Prefab Unity":"Motor/juego","Recurso Unity":"Motor/juego"
 };
-const decoder=new TextDecoder("utf-8",{fatal:false});
+const decoder=new TextDecoder("utf-8",{fatal:true});
+const MAX_TEXT_BYTES=1024*1024;
 const extOf=p=>{const n=p.split("/").pop()||"",i=n.lastIndexOf(".");return i>0?n.slice(i+1).toLowerCase():""};
 const count=(s,re)=>[...s.matchAll(re)].length;
 // Reglas explícitas y conservadoras para comentarios por familia de archivo.
@@ -115,11 +117,35 @@ export function classifyFile(path){
  const ext=extOf(path),type=EXT[ext]||"Archivo no clasificado";
  return{extension:ext||"(sin extensión)",type,category:CATS[type]||"Otros",known:type!=="Archivo no clasificado"};
 }
+function normalizeFinding(issue,path,sourceText){
+ const code=String(issue.code||'Hallazgo');
+ const ruleSlug=code.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'general';
+ const category=['JSON inválido','Llaves CSS','JavaScript inválido'].includes(code)?'syntax':
+  code==='Codificación inválida'?'input-integrity':
+  ['Eval','Conexión externa','Evento HTML'].includes(code)?'security-review':
+  code==='Pendiente'||code==='Depuración'||code==='Consola'?'maintainability':'review';
+ const severity=issue.level==='error'?'error':issue.level==='review'?'warning':'info';
+ const line=Number.isSafeInteger(issue.line)&&issue.line>0?issue.line:null;
+ const sourceLine=line&&typeof sourceText==='string'?sourceText.split(/\r?\n/)[line-1]??null:null;
+ const evidence=typeof sourceLine==='string'?sourceLine.slice(0,240):null;
+ return{
+  ...issue,
+  ruleId:'raptor.'+ruleSlug,
+  category,
+  severity,
+  location:{startLine:line,endLine:line,...(Number.isSafeInteger(issue.column)&&issue.column>=0?{startColumn:issue.column+1,endColumn:issue.column+1}:{})},
+  evidence,
+  evidenceTruncated:typeof sourceLine==='string'&&sourceLine.length>240,
+  explanation:String(issue.detail||code),
+  confidence:['JSON inválido','JavaScript inválido'].includes(code)?'high':'medium',
+  method:['JSON inválido','JavaScript inválido'].includes(code)?'parser':'static-heuristic'
+ };
+}
 export async function analyzeSnapshot(snapshot,files,{signal}={}){
  if(signal?.aborted)throw Error('Análisis cancelado');
  if(!snapshot||!files||typeof files!=="object")throw new Error("No se recibió una versión válida para analizar");
  const names=Object.keys(files).sort(),byType={},byCategory={},items=[],issues=[];
- let total=0,textCount=0,binaryCount=0,skippedLargeCount=0,unknownCount=0;
+ let total=0,textCount=0,binaryCount=0,skippedLargeCount=0,invalidEncodingCount=0,unknownCount=0;
  const largest=[];
  for(let index=0;index<names.length;index++){
   if(signal?.aborted)throw Error('Análisis cancelado');
@@ -129,12 +155,36 @@ export async function analyzeSnapshot(snapshot,files,{signal}={}){
   total+=bytes.length;
   const info=classifyFile(path);byType[info.type]=(byType[info.type]||0)+1;byCategory[info.category]=(byCategory[info.category]||0)+1;
   const binary=bytes.subarray(0,Math.min(bytes.length,4096)).some(x=>x===0);
-  let report={lines:null,issues:[],notes:[]},isText=!binary&&bytes.length<=1024*1024;
-  if(isText){textCount++;report=inspectText(path,decoder.decode(bytes),info.extension)}
-  else if(binary)binaryCount++;
-  else skippedLargeCount++;
-  for(const issue of report.issues)issues.push({...issue,path});
-  const item={path,size:bytes.length,...info,isText,isBinary:binary,analysisStatus:isText?'analyzed':binary?'binary-skipped':'size-limit',lines:report.lines,issues:report.issues};
+  let report={lines:null,issues:[],notes:[]},isText=!binary&&bytes.length<=MAX_TEXT_BYTES;
+  let analysisStatus='analyzed',sourceText=null;
+  if(binary){binaryCount++;analysisStatus='binary-skipped'}
+  else if(bytes.length>MAX_TEXT_BYTES){skippedLargeCount++;analysisStatus='size-limit'}
+  else {
+   let decoded;
+   try{decoded=decoder.decode(bytes)}
+   catch{
+    invalidEncodingCount++;
+    analysisStatus='encoding-invalid';
+    report.issues.push({level:'review',code:'Codificación inválida',detail:'El archivo contiene bytes que no forman texto UTF-8 válido; se omitió su análisis para evitar interpretar contenido alterado.',line:null});
+   }
+   if(analysisStatus==='analyzed'){
+    sourceText=decoded;report=inspectText(path,decoded,info.extension);
+    if(["js","mjs","cjs"].includes(info.extension)){
+     try{
+      const plugin=await loadAnalyzerPlugin("javascript-acorn");
+      const parsed=plugin.analyze(decoded,{path,signal});
+      report.issues.push(...parsed.issues);
+     }catch(error){
+      if(signal?.aborted)throw Error('Análisis cancelado');
+      report.issues.push({level:"review",code:"Complemento JavaScript no disponible",detail:"No se pudo cargar el analizador sintáctico local: "+String(error?.message||error),line:null});
+     }
+    }
+    textCount++;
+   }
+  }
+  const normalizedIssues=report.issues.map(issue=>normalizeFinding({...issue,path},path,sourceText));
+  issues.push(...normalizedIssues);
+  const item={path,size:bytes.length,...info,isText:isText&&analysisStatus==='analyzed',isBinary:binary,analysisStatus,lines:report.lines,issues:normalizedIssues};
   items.push(item);
   if(!info.known)unknownCount++;
   let position=largest.findIndex(current=>current.size<item.size);
@@ -144,9 +194,9 @@ export async function analyzeSnapshot(snapshot,files,{signal}={}){
  }
  
  return{
-  version:snapshot.n??null,message:snapshot.msg||"",fileCount:items.length,totalBytes:total,textCount,binaryCount,skippedLargeCount,
+  version:snapshot.n??null,message:snapshot.msg||"",fileCount:items.length,totalBytes:total,textCount,binaryCount,skippedLargeCount,invalidEncodingCount,
   byType,byCategory,largest,issues,items,unknownCount,createdAt:Date.now(),
-  limitations:["Análisis estático inicial: no ejecuta el proyecto.","No comprueba la sintaxis completa ni resuelve dependencias.","Los formatos no reconocidos solo reciben comprobaciones genéricas.","Los archivos binarios y los textos mayores de 1 MB no se inspeccionan.","Los avisos son pistas para revisión, no pruebas de que exista un error."]
+  limitations:["Análisis estático: no ejecuta el proyecto.","JavaScript .js/.mjs/.cjs usa el complemento local Acorn 8.15.0; JSX y TypeScript todavía no tienen parser especializado.","No resuelve dependencias ni imports entre archivos.","Los formatos sin complemento especializado reciben comprobaciones parciales o genéricas.","Los archivos binarios, textos mayores de 1 MiB y archivos con UTF-8 inválido no se inspeccionan.","Los avisos heurísticos son pistas para revisión, no pruebas de que exista un error."]
  };
 }
 export const formatBytes=n=>n<1024?n+" B":n<1048576?(n/1024).toFixed(1)+" KB":(n/1048576).toFixed(2)+" MB";

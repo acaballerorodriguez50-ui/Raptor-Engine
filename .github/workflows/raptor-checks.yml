@@ -28,7 +28,7 @@ jobs:
         with:
           node-version: 22
       - name: Instalar dependencias de prueba
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Comprobar sintaxis JavaScript
         run: npm run check
       - name: Ejecutar pruebas automatizadas

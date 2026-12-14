@@ -1,0 +1,11 @@
+Acorn 8.15.0
+
+Vendored parser file: vendor/acorn-8.15.0.mjs
+Source: Node.js v24.13.1 vendored copy of Acorn, under deps/acorn/acorn.
+Upstream project: https://github.com/acornjs/acorn
+Package: https://www.npmjs.com/package/acorn
+
+The upstream package metadata identifies version 8.15.0 and the MIT license.
+The vendored parser source declares version 8.15.0. This file is loaded locally
+by Raptor Engine and is not downloaded at runtime.
+

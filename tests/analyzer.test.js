@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { analyzeSnapshot, classifyFile, formatBytes } from '../analyzer.js';
+import { listAnalyzerPlugins } from '../analyzer-plugins.js';
 
 const bytes = value => new TextEncoder().encode(value);
 const fixture = files => Object.fromEntries(Object.entries(files).map(([name,value]) => [name, bytes(value)]));
@@ -158,4 +159,119 @@ test('explica el estado de análisis de cada archivo y los formatos no reconocid
   assert.equal(byPath['large.txt'].isBinary, false);
   assert.equal(byPath['image.png'].analysisStatus, 'binary-skipped');
   assert.equal(byPath['image.png'].isBinary, true);
+});
+
+test('omite texto con UTF-8 inválido y lo informa sin sustituir bytes', async () => {
+  const report = await analyzeSnapshot({n:8}, {
+    'src/broken.js': Uint8Array.from([0x63, 0x6f, 0x6e, 0x73, 0x74, 0x20, 0xff, 0x3b]),
+    'src/valid.js': bytes('const ok = true;')
+  });
+  const broken = report.items.find(item => item.path === 'src/broken.js');
+
+  assert.equal(report.textCount, 1);
+  assert.equal(report.invalidEncodingCount, 1);
+  assert.equal(broken.analysisStatus, 'encoding-invalid');
+  assert.equal(broken.isText, false);
+  assert.equal(broken.lines, null);
+  assert.ok(broken.issues.some(issue => issue.code === 'Codificación inválida'));
+  assert.ok(report.issues.some(issue => issue.path === 'src/broken.js'));
+});
+
+test('normaliza hallazgos con regla, severidad, ubicación, evidencia y método', async () => {
+  const report = await analyzeSnapshot({n:9}, fixture({
+    'src/app.js':'const safe = true;\nconst result = eval("1");',
+    'config.json':'{mal}'
+  }));
+  const evalIssue = report.issues.find(issue => issue.code === 'Eval');
+  const jsonIssue = report.issues.find(issue => issue.code === 'JSON inválido');
+
+  assert.equal(evalIssue.ruleId, 'raptor.eval');
+  assert.equal(evalIssue.category, 'security-review');
+  assert.equal(evalIssue.severity, 'warning');
+  assert.deepEqual(evalIssue.location, {startLine:2,endLine:2});
+  assert.equal(evalIssue.evidence, 'const result = eval("1");');
+  assert.equal(evalIssue.explanation, evalIssue.detail);
+  assert.equal(evalIssue.confidence, 'medium');
+  assert.equal(evalIssue.method, 'static-heuristic');
+
+  assert.equal(jsonIssue.ruleId, 'raptor.json-invalido');
+  assert.equal(jsonIssue.severity, 'error');
+  assert.equal(jsonIssue.confidence, 'high');
+  assert.equal(jsonIssue.method, 'parser');
+  assert.equal(report.items.find(item => item.path === 'src/app.js').issues[0].ruleId, 'raptor.eval');
+});
+
+test('respeta el límite exacto de 1 MiB y acota la evidencia de líneas extensas', async () => {
+  const exactLimit = new Uint8Array(1024 * 1024).fill(65);
+  const longLine = 'debugger; ' + 'x'.repeat(400);
+  const report = await analyzeSnapshot({n:10}, {
+    'boundary.txt': exactLimit,
+    'src/long.js': bytes(longLine)
+  });
+  const boundary = report.items.find(item => item.path === 'boundary.txt');
+  const finding = report.issues.find(issue => issue.code === 'Depuración');
+
+  assert.equal(boundary.analysisStatus, 'analyzed');
+  assert.equal(boundary.isText, true);
+  assert.equal(report.textCount, 2);
+  assert.equal(finding.evidence.length, 240);
+  assert.equal(finding.evidenceTruncated, true);
+  assert.equal(finding.path, 'src/long.js');
+});
+
+test('rechaza inmediatamente una señal de cancelación ya activada', async () => {
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(
+    () => analyzeSnapshot({n:11}, fixture({'src/app.js':'const ready = true;'}), {signal:controller.signal}),
+    /Análisis cancelado/
+  );
+});
+
+
+test('registra Acorn como complemento local y reemplazable', () => {
+  const plugins = listAnalyzerPlugins();
+  const plugin = plugins.find(item => item.id === 'javascript-acorn');
+  assert.ok(plugin);
+  assert.equal(plugin.version, '8.15.0');
+  assert.deepEqual(plugin.extensions, ['js','mjs','cjs']);
+  assert.equal(plugin.enabled, true);
+});
+
+test('Acorn detecta sintaxis JavaScript inválida con ubicación precisa', async () => {
+  const report = await analyzeSnapshot({n:12}, fixture({
+    'src/broken.js':'const ready = true;\nconst = ;\n'
+  }));
+  const finding = report.issues.find(issue => issue.code === 'JavaScript inválido');
+  assert.ok(finding);
+  assert.equal(finding.level, 'error');
+  assert.equal(finding.method, 'parser');
+  assert.equal(finding.confidence, 'high');
+  assert.equal(finding.line, 2);
+  assert.ok(finding.location.startColumn >= 1);
+  assert.equal(finding.evidence, 'const = ;');
+});
+
+test('Acorn no confunde comentarios ni cadenas con sintaxis ejecutable', async () => {
+  const report = await analyzeSnapshot({n:13}, fixture({
+    'src/valid.js':'const text = "const ="; /* if ( */ // import {\nconst next = text?.length ?? 0;'
+  }));
+  assert.equal(report.issues.filter(issue => issue.code === 'JavaScript inválido').length, 0);
+});
+
+test('Acorn analiza módulos, imports y clases modernas', async () => {
+  const report = await analyzeSnapshot({n:14}, fixture({
+    'src/module.mjs':'import { value } from "./value.js";\nexport class Demo { field = value; method(){ return this.field?.name ?? "ok"; } }'
+  }));
+  assert.equal(report.issues.filter(issue => issue.code === 'JavaScript inválido').length, 0);
+});
+
+test('Acorn trata CommonJS como script sin habilitar JSX o TypeScript', async () => {
+  const report = await analyzeSnapshot({n:15}, fixture({
+    'src/module.cjs':'return module.exports;'
+  }));
+  assert.equal(report.issues.filter(issue => issue.code === 'JavaScript inválido').length, 0);
+  const plugin = listAnalyzerPlugins().find(item => item.id === 'javascript-acorn');
+  assert.equal(plugin.extensions.includes('jsx'), false);
+  assert.equal(plugin.extensions.includes('ts'), false);
 });
