@@ -116,6 +116,30 @@ export function classifyFile(path){
  const ext=extOf(path),type=EXT[ext]||"Archivo no clasificado";
  return{extension:ext||"(sin extensión)",type,category:CATS[type]||"Otros",known:type!=="Archivo no clasificado"};
 }
+function normalizeFinding(issue,path,sourceText){
+ const code=String(issue.code||'Hallazgo');
+ const ruleSlug=code.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'general';
+ const category=code==='JSON inválido'||code==='Llaves CSS'?'syntax':
+  code==='Codificación inválida'?'input-integrity':
+  ['Eval','Conexión externa','Evento HTML'].includes(code)?'security-review':
+  code==='Pendiente'||code==='Depuración'||code==='Consola'?'maintainability':'review';
+ const severity=issue.level==='error'?'error':issue.level==='review'?'warning':'info';
+ const line=Number.isSafeInteger(issue.line)&&issue.line>0?issue.line:null;
+ const sourceLine=line&&typeof sourceText==='string'?sourceText.split(/\\r?\\n/)[line-1]??null:null;
+ const evidence=typeof sourceLine==='string'?sourceLine.slice(0,240):null;
+ return{
+  ...issue,
+  ruleId:'raptor.'+ruleSlug,
+  category,
+  severity,
+  location:{startLine:line,endLine:line},
+  evidence,
+  evidenceTruncated:typeof sourceLine==='string'&&sourceLine.length>240,
+  explanation:String(issue.detail||code),
+  confidence:code==='JSON inválido'?'high':'medium',
+  method:code==='JSON inválido'?'parser':'static-heuristic'
+ };
+}
 export async function analyzeSnapshot(snapshot,files,{signal}={}){
  if(signal?.aborted)throw Error('Análisis cancelado');
  if(!snapshot||!files||typeof files!=="object")throw new Error("No se recibió una versión válida para analizar");
@@ -131,7 +155,7 @@ export async function analyzeSnapshot(snapshot,files,{signal}={}){
   const info=classifyFile(path);byType[info.type]=(byType[info.type]||0)+1;byCategory[info.category]=(byCategory[info.category]||0)+1;
   const binary=bytes.subarray(0,Math.min(bytes.length,4096)).some(x=>x===0);
   let report={lines:null,issues:[],notes:[]},isText=!binary&&bytes.length<=MAX_TEXT_BYTES;
-  let analysisStatus='analyzed';
+  let analysisStatus='analyzed',sourceText=null;
   if(binary){binaryCount++;analysisStatus='binary-skipped'}
   else if(bytes.length>MAX_TEXT_BYTES){skippedLargeCount++;analysisStatus='size-limit'}
   else {
@@ -142,10 +166,11 @@ export async function analyzeSnapshot(snapshot,files,{signal}={}){
     analysisStatus='encoding-invalid';
     report.issues.push({level:'review',code:'Codificación inválida',detail:'El archivo contiene bytes que no forman texto UTF-8 válido; se omitió su análisis para evitar interpretar contenido alterado.',line:null});
    }
-   if(analysisStatus==='analyzed'){report=inspectText(path,decoded,info.extension);textCount++}
+   if(analysisStatus==='analyzed'){sourceText=decoded;report=inspectText(path,decoded,info.extension);textCount++}
   }
-  for(const issue of report.issues)issues.push({...issue,path});
-  const item={path,size:bytes.length,...info,isText:isText&&analysisStatus==='analyzed',isBinary:binary,analysisStatus,lines:report.lines,issues:report.issues};
+  const normalizedIssues=report.issues.map(issue=>normalizeFinding(issue,path,sourceText));
+  issues.push(...normalizedIssues);
+  const item={path,size:bytes.length,...info,isText:isText&&analysisStatus==='analyzed',isBinary:binary,analysisStatus,lines:report.lines,issues:normalizedIssues};
   items.push(item);
   if(!info.known)unknownCount++;
   let position=largest.findIndex(current=>current.size<item.size);
