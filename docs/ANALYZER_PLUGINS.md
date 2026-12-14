@@ -1,6 +1,6 @@
 # Complementos de análisis de Raptor Engine
 
-Estado: primera integración técnica en rama de trabajo; pendiente de CI y prueba real en Android.
+Estado: integración técnica y CI superadas en rama de trabajo; pendiente de prueba real en Android.
 
 ## Propósito
 
