@@ -240,7 +240,7 @@ test('registra Acorn como complemento local y reemplazable', () => {
 
 test('Acorn detecta sintaxis JavaScript inválida con ubicación precisa', async () => {
   const report = await analyzeSnapshot({n:12}, fixture({
-    'src/broken.js':'const ready = true;\\nfunction broken( {\\n'
+    'src/broken.js':'const ready = true;\nfunction broken( {\n'
   }));
   const finding = report.issues.find(issue => issue.code === 'JavaScript inválido');
   assert.ok(finding);
@@ -254,14 +254,14 @@ test('Acorn detecta sintaxis JavaScript inválida con ubicación precisa', async
 
 test('Acorn no confunde comentarios ni cadenas con sintaxis ejecutable', async () => {
   const report = await analyzeSnapshot({n:13}, fixture({
-    'src/valid.js':'const text = "const ="; /* if ( */ // import {\\nconst next = text?.length ?? 0;'
+    'src/valid.js':'const text = "const ="; /* if ( */ // import {\nconst next = text?.length ?? 0;'
   }));
   assert.equal(report.issues.filter(issue => issue.code === 'JavaScript inválido').length, 0);
 });
 
 test('Acorn analiza módulos, imports y clases modernas', async () => {
   const report = await analyzeSnapshot({n:14}, fixture({
-    'src/module.mjs':'import { value } from "./value.js";\\nexport class Demo { field = value; method(){ return this.field?.name ?? "ok"; } }'
+    'src/module.mjs':'import { value } from "./value.js";\nexport class Demo { field = value; method(){ return this.field?.name ?? "ok"; } }'
   }));
   assert.equal(report.issues.filter(issue => issue.code === 'JavaScript inválido').length, 0);
 });
