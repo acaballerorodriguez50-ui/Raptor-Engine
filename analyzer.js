@@ -168,7 +168,7 @@ export async function analyzeSnapshot(snapshot,files,{signal}={}){
    }
    if(analysisStatus==='analyzed'){sourceText=decoded;report=inspectText(path,decoded,info.extension);textCount++}
   }
-  const normalizedIssues=report.issues.map(issue=>normalizeFinding(issue,path,sourceText));
+  const normalizedIssues=report.issues.map(issue=>normalizeFinding({...issue,path},path,sourceText));
   issues.push(...normalizedIssues);
   const item={path,size:bytes.length,...info,isText:isText&&analysisStatus==='analyzed',isBinary:binary,analysisStatus,lines:report.lines,issues:normalizedIssues};
   items.push(item);
