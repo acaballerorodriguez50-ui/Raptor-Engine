@@ -17,13 +17,14 @@ Estado: dos mejoras de la base implementadas y validadas en CI; etapa 1 todavía
 9. Se normalizaron los hallazgos sin retirar los campos anteriores que consumen la interfaz y el motor de aprendizaje: `ruleId`, `category`, `severity`, `location`, `evidence`, `explanation`, `confidence` y `method`.
 10. La evidencia conserva una línea del archivo, limitada a 240 caracteres; se indica cuando se recorta. Los hallazgos sin línea conservan evidencia nula.
 11. Se añadieron pruebas de metadatos y compatibilidad de hallazgos, y se actualizó la caché del Service Worker a `oc-dev-0.3.3-r47` con su huella recalculada.
+12. Se verificó que el límite de 1 MiB sea inclusivo y que la evidencia de líneas extensas se recorte a 240 caracteres sin perder la indicación de recorte.
 
 ## Validación
 
-Workflow de GitHub Actions: [Raptor Engine checks](https://github.com/acaballerorodriguez50-ui/oc-developer-assistant/actions/runs/49297340732)
+Workflow de GitHub Actions: [Raptor Engine checks](https://github.com/acaballerorodriguez50-ui/oc-developer-assistant/actions/runs/49297469023)
 
 - Sintaxis JavaScript: superada.
-- Pruebas automatizadas: 543 superadas, 0 fallidas.
+- Pruebas automatizadas: 544 superadas, 0 fallidas.
 - Construcción de salida Pages: superada; no se publicó ni desplegó.
 - Huella de recursos del Service Worker: validada.
 - Prueba real en Android: pendiente.
