@@ -226,12 +226,14 @@ export function initChat({ engine, getActiveProject, onNavigate, doc = document 
     let project = null;
     try { project = await getActiveProject(); } catch { project = null; }
     projectLabel.textContent = project ? 'Proyecto: ' + project.name : 'Sin proyecto activo';
+    const goWork = $('chatGoWork'); if (goWork) goWork.hidden = !project;
     const drawerProject = $('chatDrawerProject'); if (drawerProject) drawerProject.textContent = project ? project.name : 'Ninguno. Elígelo en Proyectos o escribe «abre el proyecto Nombre».';
     return project;
   }
 
   function openDrawer() { lastFocus = doc.activeElement; drawer.hidden = false; backdrop.hidden = false; drawerOpen.setAttribute('aria-expanded', 'true'); $('chatDrawerClose').focus(); void refreshProject(); }
   function closeDrawer() { if (drawer.hidden) return; drawer.hidden = true; backdrop.hidden = true; drawerOpen.setAttribute('aria-expanded', 'false'); lastFocus?.focus?.(); }
+  $('chatGoWork')?.addEventListener('click', () => onNavigate('work'));
   drawerOpen.onclick = openDrawer; $('chatDrawerClose').onclick = closeDrawer; backdrop.onclick = closeDrawer;
   doc.addEventListener('keydown', event => { if (event.key === 'Escape') closeDrawer(); });
   for (const button of drawer.querySelectorAll('[data-chat-nav]')) button.onclick = () => { closeDrawer(); onNavigate(button.dataset.chatNav); };

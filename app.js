@@ -125,8 +125,8 @@ async function renderHome(newId){
  if(!ss.length){const d=D('div','card project-card');d.append(D('h2','','Todavía no tienes ningún proyecto'),D('p','dato mut','Pulsa «Crear proyecto» para empezar. Después podrás añadir sus archivos y guardar versiones.'));items.push(d)}
  for(const s of ss){
   const bs=s.versions?s.backup:null;if(my!==seq)return;
-  const c=D('article','card project-card'+(items.length===0?' latest-project':'')+(s.id===newId?' nuevo':'')),b=D('button','big primary','Abrir');
-  b.disabled=!!s.invalidProject;b.setAttribute('aria-label',s.invalidProject?'Proyecto con identificador inválido':'Abrir proyecto '+s.name);
+  const isLatest=items.length===0,c=D('article','card project-card'+(isLatest?' latest-project':'')+(s.id===newId?' nuevo':'')),b=D('button','big primary',isLatest?'Continuar':'Abrir');
+  b.disabled=!!s.invalidProject;b.setAttribute('aria-label',s.invalidProject?'Proyecto con identificador inválido':(isLatest?'Continuar trabajando en ':'Abrir proyecto ')+s.name);
   c.append(D('h2','',s.invalidProject?'Proyecto con identificador dañado':s.name),D('p','dato',s.versions? `${nver(s.versions)} · ${narch(s.files)} en la última`:'Aún no tiene versiones'),
    D('p','dato',s.last?'Última actividad: '+when(s.last):s.created?'Creado: '+fmt(s.created)+' · sin actividad todavía':'Sin actividad todavía'));
   if(s.source?.type==='github')c.append(D('p','dato','Origen: GitHub '+s.source.owner+'/'+s.source.repo+' · commit '+s.source.commitSha.slice(0,12)));
@@ -580,6 +580,12 @@ async function refreshPatchFiles(id=pid,generation=seq){
  }
  if(pid!==id||seq!==generation)return false;sel.replaceChildren(...options);return true
 }
+// Accesos rápidos: reutilizan las operaciones ya existentes; no crean flujos paralelos.
+$('quickFiles').onclick=()=>{window.RaptorWorkspace?.activate('files',{scroll:true});$('browse').click()};
+$('quickEditor').onclick=()=>{window.RaptorWorkspace?.activate('files',{scroll:true});$('assistantEditor').open=true;$('assistantEditor').scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})};
+$('quickAnalyze').onclick=()=>{window.RaptorWorkspace?.activate('analysis',{scroll:true});$('analyze').click()};
+$('quickHistory').onclick=()=>window.RaptorWorkspace?.activate('history',{scroll:true});
+
 $('browse').onclick=guard(async()=>{const id=pid;if(!id)return out('Abre primero un proyecto.');const snaps=await V.snaps(id);if(!snaps.length)return out('Este proyecto todavía no tiene una versión.');const latest=snaps.reduce((a,b)=>a.n>b.n?a:b),files=await V.read(latest.id),list=$('fileList');list.replaceChildren();$('fileContent').textContent='Selecciona un archivo para consultarlo.';for(const path of Object.keys(files).sort()){const bytes=files[path],info=classifyFile(path),b=D('button','sm',path+' · '+info.type+' · '+formatBytes(bytes.length));b.onclick=()=>{const binary=bytes.subarray(0,Math.min(bytes.length,4096)).some(x=>x===0);if(binary){$('fileContent').textContent='Archivo binario: '+path+'\nTipo: '+info.type+'\nTamaño: '+formatBytes(bytes.length)+'\nLa vista previa de este tipo de archivo todavía no está implementada.';return}if(bytes.length>524288){$('fileContent').textContent='Archivo de texto demasiado grande para mostrarlo aquí ('+formatBytes(bytes.length)+'). El archivo original permanece intacto.';return}const text=new TextDecoder('utf-8',{fatal:false}).decode(bytes);$('fileContent').textContent='ARCHIVO: '+path+'\nTIPO: '+info.type+' · '+formatBytes(bytes.length)+'\n\n'+text};list.append(b)}$('fileBrowser').hidden=false;$('fileBrowser').scrollIntoView({block:'nearest'});});
 $('analysisCancel').onclick=()=>{projectAnalysis.cancel()};
 $('analyze').onclick=guard(async()=>{

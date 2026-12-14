@@ -22,7 +22,7 @@
 
 <main id="chatScreen" class="chat-screen">
  <div class="chat-top">
-  <span id="chatProject" class="chat-project">Sin proyecto activo</span>
+  <span id="chatProject" class="chat-project">Sin proyecto activo</span><button id="chatGoWork" class="chat-go-work" type="button" hidden>Ir al trabajo</button>
  </div>
  <section id="chatLog" class="chat-log" role="log" aria-live="polite" aria-label="Conversación con Raptor"></section>
  <div class="chat-composer">
@@ -87,6 +87,12 @@
  <h2 id="wname"></h2><p id="wsum" class="dato"></p><p id="wsum2" class="hint"></p>
  <div id="bk"></div>
  <p id="workspaceHint" class="workspace-hint" aria-live="polite">Archivos, copias y exploración del proyecto.</p>
+ <nav class="workspace-quick-actions" aria-label="Acciones rápidas del proyecto">
+  <button type="button" id="quickFiles">Explorar archivos</button>
+  <button type="button" id="quickEditor">Abrir editor</button>
+  <button type="button" id="quickAnalyze">Analizar proyecto</button>
+  <button type="button" id="quickHistory">Ver versiones</button>
+ </nav>
  <details id="workspaceFiles" class="workspace-group" data-workspace-panel="files" open>
   <summary>Archivos y copias</summary>
   <div class="acc"><button class="big primary" id="im">Añadir archivos</button><small>Incorpora archivos y guarda una nueva versión sin perder la anterior.</small></div>

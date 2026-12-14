@@ -245,3 +245,34 @@ body:has(#chatScreen:not([hidden])) .chat-actions button.primary,
 body:has(#chatScreen:not([hidden])) .chat-ws-actions button.primary{
   border-color:#d62828;background:#d62828;color:#fff;
 }
+
+
+/* CABALLERO · comodidad de trabajo, sin alterar la identidad visual. */
+.workspace-quick-actions{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;
+  margin:8px 0 12px;padding:8px;border:1px solid #303030;border-radius:11px;background:#101010;
+}
+.workspace-quick-actions button{
+  min-width:0;min-height:46px;margin:0;padding:8px 9px;
+  border:1px solid #3a3a3a;border-radius:8px;background:#1b1b1b;
+  color:#eee;font-size:13px;font-weight:650;white-space:normal;
+}
+.workspace-quick-actions button:active{border-color:#d62828;background:#251414}
+body:has(#chatScreen:not([hidden])) .chat-top{gap:10px;pointer-events:auto}
+body:has(#chatScreen:not([hidden])) .chat-project{pointer-events:none}
+body:has(#chatScreen:not([hidden])) .chat-go-work{
+  flex:0 0 auto;min-height:36px;margin:0;padding:6px 10px;
+  border:1px solid #713030;border-radius:8px;background:#211313;
+  color:#fff;font-size:12px;font-weight:700;pointer-events:auto;
+}
+body:has(#chatScreen:not([hidden])) .chat-go-work[hidden]{display:none}
+.workspace-nav{display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;padding:5px}
+.workspace-nav button{flex:0 0 auto;min-width:76px;padding:7px 10px;white-space:nowrap}
+.project-card.latest-project{border-color:#6a2929;box-shadow:inset 3px 0 0 #d62828}
+@media(max-width:480px){
+  .workspace-quick-actions{gap:6px;padding:7px}
+  .workspace-quick-actions button{min-height:48px;font-size:12px}
+  .workspace-nav{position:sticky;top:0;z-index:8;background:#101010}
+  body:has(#chatScreen:not([hidden])) .chat-top{justify-content:space-between;padding-left:54px;padding-right:12px}
+  body:has(#chatScreen:not([hidden])) .chat-project{max-width:54vw;text-align:left}
+}
