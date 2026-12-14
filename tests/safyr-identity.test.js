@@ -167,7 +167,7 @@ test('cada estado de actividad tiene una animación propia y no duplica pseudoin
 
 test('el indicador de escritura permanece junto al texto y es legible sin animación', () => {
   assert.match(css, /\.chat-wait\[data-safyr="replying"\] \.chat-state-icon\{animation:safyr-writing/);
-  assert.match(read('chat-ui.js'), /Safyr está escribiendo una respuesta/);
+  assert.match(read('chat-ui.js'), /Raptor está escribiendo una respuesta/);
 });
 
 test('el estado de éxito del módulo de aprendizaje conserva su color semántico (verde), no el azul de marca', () => {
