@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { analyzeSnapshot, classifyFile, formatBytes } from '../analyzer.js';
+import { listAnalyzerPlugins } from '../analyzer-plugins.js';
 
 const bytes = value => new TextEncoder().encode(value);
 const fixture = files => Object.fromEntries(Object.entries(files).map(([name,value]) => [name, bytes(value)]));
@@ -225,4 +226,52 @@ test('rechaza inmediatamente una señal de cancelación ya activada', async () =
     () => analyzeSnapshot({n:11}, fixture({'src/app.js':'const ready = true;'}), {signal:controller.signal}),
     /Análisis cancelado/
   );
+});
+
+
+test('registra Acorn como complemento local y reemplazable', () => {
+  const plugins = listAnalyzerPlugins();
+  const plugin = plugins.find(item => item.id === 'javascript-acorn');
+  assert.ok(plugin);
+  assert.equal(plugin.version, '8.15.0');
+  assert.deepEqual(plugin.extensions, ['js','mjs','cjs']);
+  assert.equal(plugin.enabled, true);
+});
+
+test('Acorn detecta sintaxis JavaScript inválida con ubicación precisa', async () => {
+  const report = await analyzeSnapshot({n:12}, fixture({
+    'src/broken.js':'const ready = true;\\nfunction broken( {\\n'
+  }));
+  const finding = report.issues.find(issue => issue.code === 'JavaScript inválido');
+  assert.ok(finding);
+  assert.equal(finding.level, 'error');
+  assert.equal(finding.method, 'parser');
+  assert.equal(finding.confidence, 'high');
+  assert.equal(finding.line, 2);
+  assert.ok(finding.location.startColumn >= 1);
+  assert.equal(finding.evidence, 'function broken( {');
+});
+
+test('Acorn no confunde comentarios ni cadenas con sintaxis ejecutable', async () => {
+  const report = await analyzeSnapshot({n:13}, fixture({
+    'src/valid.js':'const text = "const ="; /* if ( */ // import {\\nconst next = text?.length ?? 0;'
+  }));
+  assert.equal(report.issues.filter(issue => issue.code === 'JavaScript inválido').length, 0);
+});
+
+test('Acorn analiza módulos, imports y clases modernas', async () => {
+  const report = await analyzeSnapshot({n:14}, fixture({
+    'src/module.mjs':'import { value } from "./value.js";\\nexport class Demo { field = value; method(){ return this.field?.name ?? "ok"; } }'
+  }));
+  assert.equal(report.issues.filter(issue => issue.code === 'JavaScript inválido').length, 0);
+});
+
+test('Acorn trata CommonJS como script sin habilitar JSX o TypeScript', async () => {
+  const report = await analyzeSnapshot({n:15}, fixture({
+    'src/module.cjs':'return module.exports;'
+  }));
+  assert.equal(report.issues.filter(issue => issue.code === 'JavaScript inválido').length, 0);
+  const plugin = listAnalyzerPlugins().find(item => item.id === 'javascript-acorn');
+  assert.equal(plugin.extensions.includes('jsx'), false);
+  assert.equal(plugin.extensions.includes('ts'), false);
 });
