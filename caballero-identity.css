@@ -304,4 +304,5 @@ body:has(#chatScreen:not([hidden])) .chat-go-work[hidden]{display:none}
 
 /* CABALLERO: emblema visible desde el primer instante en la barra superior. */
 body:has(#chatScreen:not([hidden])) .chat-project::before{content:"";width:22px;height:22px;margin-right:8px;vertical-align:middle;background:url('caballero-mark.svg') center/contain no-repeat;}
-.welcome-progress span{animation-duration:1.4s}
+.welcome-progress span{animation-duration:.9s}
+.welcome-emblem{animation-duration:.65s}
