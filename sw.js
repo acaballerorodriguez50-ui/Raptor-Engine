@@ -3,7 +3,7 @@
 // No consulta ni elimina cachés pertenecientes a otras aplicaciones del mismo origen.
 // Incrementa rN cuando cambie cualquier recurso de F: un mismo nombre de caché nunca debe identificar contenidos distintos.
 const VER='0.3.3',PFX='oc-dev-',C=PFX+VER+'-r48',OLD=['oc-v1','oc-v2'];
-const BUILD='r48:0000000000000000000000000000000000000000000000000000000000000000';
+const BUILD='r48:00246e16730f5173cc153a00447cf7d6d62450761243fa3f259596d93b367b7c';
 const S=new URL(self.registration.scope),F=['./','index.html','manifest.json','app.js','assistant-editor.js','coding-assistant-adapter.js','coding-assistant-ui.js','legacy-assistant-import.js','db.js','vcs.js','zip.js','selftest.js','analyzer.js','project-analysis.js','repair-workflow.js','patch.js','forge.js','forge-flow.js','chat-engine.js','chat-ui.js','change-flow.js','learning.js','learning-ui.js','raptor-core.js','github-import.js','workspace-ui.js','security.js','welcome.js','raptor-predator-core.svg','raptor-maskable.svg','raptor-predator-core-192.png','raptor-predator-core-512.png','raptor-predator-core.css','raptor.css','caballero-identity.css','caballero-mark.svg'];
 const inScope=u=>u.origin===S.origin&&u.pathname.startsWith(S.pathname);
 const ours=async n=>{const ks=await(await caches.open(n)).keys();return ks.length>0&&ks.every(r=>inScope(new URL(r.url)))};
