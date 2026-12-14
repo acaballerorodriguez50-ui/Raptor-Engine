@@ -1,130 +1,25 @@
-<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101519">
-<link rel="manifest" href="manifest.json"><link rel="icon" type="image/svg+xml" href="raptor-predator-core.svg"><meta name="color-scheme" content="dark"><title>Raptor Engine</title><link rel="stylesheet" href="raptor.css"><link rel="stylesheet" href="raptor-predator-core.css"></head><body class="welcome-active">
-<section id="predatorWelcome" class="predator-welcome" aria-label="Bienvenida a Raptor Engine" aria-live="polite">
- <button id="welcomeSkip" class="welcome-skip" type="button" aria-label="Entrar ahora">Entrar</button>
- <div class="welcome-stage">
-  <img class="welcome-emblem" src="raptor-predator-core.svg" alt="">
-  <div class="welcome-copy">
-   <p class="welcome-kicker">TU TALLER DIGITAL</p>
-   <h2>Piensa en grande. Trabaja con calma. Construye algo extraordinario.</h2>
-   <p>Raptor mantiene tus proyectos organizados y protegidos mientras tú te concentras en crear.</p>
-   <div class="welcome-signature"><span>RAPTOR ENGINE</span><span>PREDATOR CORE</span></div>
-  </div>
- </div>
- <div class="welcome-progress" aria-hidden="true"><span></span></div>
-</section>
-<header><h1>Raptor Engine</h1><small id="net"></small></header>
-<div id="up"></div>
-<section id="ghImportProgress" class="import-progress" hidden role="status" aria-live="polite" aria-atomic="true"><strong id="ghImportTitle">Preparando importación</strong><p id="ghImportDetail">Raptor está preparando la conexión con GitHub.</p><button class="big primary" id="ghCancelTop" type="button">Cancelar importación</button></section>
-<section id="msgs" aria-live="polite" hidden><pre id="out"></pre><button class="sm" id="msgX">Cerrar mensaje</button></section>
-
-<main id="home">
- <section class="command-hero" aria-label="Centro de creación">
- <div class="command-copy">
-  <p class="command-kicker">PREDATOR DEVELOPMENT SYSTEM</p>
-  <h2>DREAM<span>.</span> BUILD<span>.</span></h2>
-  <p>Tu centro de creación. Proyectos organizados, trabajo protegido y herramientas a tu alcance.</p>
- </div>
- <img src="raptor-predator-core.svg" alt="" aria-hidden="true">
-</section>
- <h2>Mis proyectos</h2>
- <p class="hint">Aquí están tus proyectos. Cada uno tiene sus propios archivos y versiones, y no se mezclan con los demás.</p>
- <div id="cards"></div>
- <button class="big primary" id="newBtn">＋ Crear proyecto</button>
- <details id="ghImportPanel">
-  <summary>＋ Abrir proyecto desde GitHub</summary>
-  <p class="hint">Importa una copia completa de un repositorio público. Raptor no necesita contraseña y no modifica el repositorio original.</p>
-  <label for="ghOwner"><b>Propietario (owner)</b></label>
-  <input type="text" id="ghOwner" maxlength="39" autocomplete="off" placeholder="Por ejemplo: octocat">
-  <label for="ghRepo"><b>Nombre del repositorio</b></label>
-  <input type="text" id="ghRepo" maxlength="100" autocomplete="off" placeholder="Por ejemplo: Spoon-Knife">
-  <label for="ghRef"><b>Rama, etiqueta o commit</b></label>
-  <input type="text" id="ghRef" maxlength="255" value="main" autocomplete="off">
-  <button class="big primary" id="ghOpen">Importar y abrir copia</button>
-  <small class="hint">Límites iniciales: 200 archivos, 25 MiB en total y 10 MiB por archivo. No admite submódulos ni objetos Git LFS.</small>
- </details>
- <section id="newForm" hidden>
-  <label for="newName"><b>Nombre del proyecto</b></label>
-  <input type="text" id="newName" maxlength="60" autocomplete="off" placeholder="Por ejemplo: Óxido y Ceniza">
-  <small class="hint">Escribe el nombre que quieras. Después podrás añadir sus archivos. No hace falta elegir ningún programa ni lenguaje.</small>
-  <button class="big primary" id="newOk">Crear</button><button class="big" id="newNo">Cancelar</button>
- </section>
- <div id="st" class="info"></div>
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17191d">
+<meta name="color-scheme" content="dark">
+<link rel="manifest" href="manifest.json">
+<title>RE — Proyecto archivado</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#17191d;color:#e8e8e8}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px}
+main{width:min(100%,520px);padding:28px;border:1px solid #343941;border-radius:18px;background:#20242a}
+p{line-height:1.65;color:#c1c7cf}h1{font-size:1.65rem;margin:0 0 8px}small{color:#9ba4af}
+</style>
+</head>
+<body>
+<main>
+<small>O&amp;C DEVELOPER ASSISTANT · RE</small>
+<h1>Proyecto archivado</h1>
+<p>Las interfaces de uso de RE han sido retiradas temporalmente. El código, los documentos y el historial se conservan en el repositorio y en la rama de archivo.</p>
+<p>No se han eliminado ni reparado las interfaces. Esta página sustituye únicamente la entrada principal para que no tengas que seguir viéndolas.</p>
 </main>
-
-<main id="toolsScreen" hidden>
- <h2>Herramientas</h2>
- <p class="hint">Protección y comprobaciones generales. Estas funciones no modifican tus proyectos.</p>
- <section class="tool-card">
-  <h3>Protección</h3>
-  <div class="acc"><button class="big" id="pe">Proteger mis datos</button><small>Pide a Chrome que conserve los datos guardados cuando falte espacio.</small></div>
- </section>
- <section class="tool-card">
-  <h3>Comprobación</h3>
-  <div class="acc"><button class="big primary" id="tt">Autodiagnóstico</button><small>Comprueba el funcionamiento sin modificar tus proyectos.</small></div>
-  <section id="selftestResult" hidden aria-live="polite"><h4>Resultado del autodiagnóstico</h4><pre id="selftestOut"></pre><button class="big" id="cp">Copiar informe</button></section>
-  <div class="acc"><button class="big" id="lg">Ver registro</button><small>Consulta las últimas operaciones y errores.</small></div>
- </section>
-</main>
-
-<main id="work" hidden>
- <button class="big" id="back">← Volver a Mis proyectos</button>
- <h2 id="wname"></h2><p id="wsum" class="dato"></p><p id="wsum2" class="hint"></p>
- <div id="bk"></div>
- <nav id="workspaceNav" class="workspace-nav" role="tablist" aria-label="Áreas de trabajo del proyecto">
-  <button type="button" role="tab" data-workspace-target="files" aria-controls="workspaceFiles" aria-selected="true">Archivos</button>
-  <button type="button" role="tab" data-workspace-target="analysis" aria-controls="workspaceAnalysis" aria-selected="false">Análisis</button>
-  <button type="button" role="tab" data-workspace-target="changes" aria-controls="workspaceChanges" aria-selected="false">Cambios</button>
-  <button type="button" role="tab" data-workspace-target="history" aria-controls="workspaceHistory" aria-selected="false">Historial</button>
- </nav>
- <p id="workspaceHint" class="workspace-hint" aria-live="polite">Archivos, copias y exploración del proyecto.</p>
- <details id="workspaceFiles" class="workspace-group" data-workspace-panel="files" open>
-  <summary>Archivos y copias</summary>
-  <div class="acc"><button class="big primary" id="im">Añadir archivos</button><small>Incorpora archivos y guarda una nueva versión sin perder la anterior.</small></div>
-  <div class="acc"><button class="big" id="browse">Explorar archivos</button><small>Consulta los archivos de la última versión.</small></div>
-  <section id="fileBrowser" hidden><h3>Archivos del proyecto</h3><div id="fileList"></div><pre id="fileContent">Selecciona un archivo para consultarlo.</pre></section>
-  <div class="acc"><button class="big primary" id="backupSave">Guardar copia</button><small id="backupTargetHint">Destino de la copia: todo el proyecto, con su historial y memoria. Si seleccionas una versión del historial, se guardará solo esa versión.</small></div>
-  <div class="acc"><button class="big" id="backupLoad">Cargar copia</button><small>Selecciona un ZIP del teléfono. Raptor identifica automáticamente si contiene una versión o un proyecto completo, comprueba su integridad y evita crear duplicados.</small></div>
-  
- </details>
- <details id="workspaceHistory" class="workspace-group" data-workspace-panel="history">
-  <summary>Versiones y recuperación</summary>
-  <p class="hint">Compara versiones o recupera una anterior. Antes de restaurar, Raptor protege el estado actual.</p>
-  <button class="big" id="cmp">Comparar dos versiones</button>
-  <h3>Historial de versiones</h3>
-  <section id="ls"></section>
- </details>
- <details id="workspaceAnalysis" class="workspace-group" data-workspace-panel="analysis">
-  <summary>Análisis y aprendizaje</summary>
-  <div class="acc"><button class="big" id="analyze">Analizar archivos del proyecto</button><small>Busca formatos y señales que conviene revisar. No ejecuta el código.</small></div>
-  <section id="analysis" hidden><h3>Informe de análisis</h3><pre id="analysisOut"></pre></section>
-  <section id="learningPanel" aria-label="Aprendizaje de Raptor"></section>
- </details>
- <details id="workspaceChanges" class="workspace-group" data-workspace-panel="changes">
-  <summary>Cambios seguros</summary>
-  <section id="patchEditor">
-   <h3>Preparar un cambio seguro</h3>
-   <p class="hint">Raptor muestra la diferencia y no guarda nada hasta que aceptes.</p>
-   <label for="patchFile"><b>Archivo</b></label>
-   <select id="patchFile" class="patch-control"><option value="">Primero carga archivos de un proyecto</option></select>
-   <label for="patchFind"><b>Texto exacto que quieres buscar</b></label>
-   <textarea id="patchFind" rows="4" placeholder="Pega aquí el fragmento original"></textarea>
-   <label for="patchReplace"><b>Texto nuevo</b></label>
-   <textarea id="patchReplace" rows="4" placeholder="Escribe el fragmento que lo sustituirá"></textarea>
-   <button class="big" id="patchPrepare">Preparar y revisar cambio</button>
-   <section id="patchReview" hidden>
-    <h3>Revisión del cambio</h3><pre id="patchDiff"></pre>
-    <p class="hint" id="patchMeta"></p>
-    <button class="big primary" id="patchAccept">Aceptar y guardar como nueva versión</button>
-    <button class="big" id="patchReject">Rechazar propuesta</button>
-   </section>
-  </section>
- </details>
- <input id="fi" type="file" multiple hidden><input id="backupInput" type="file" accept=".zip,application/zip,application/x-zip-compressed" hidden>
-</main>
-<nav id="bottomNav" aria-label="Navegación principal">
- <button id="navProjects" type="button" aria-current="page"><span aria-hidden="true">▦</span><span>Proyectos</span></button>
- <button id="navWork" type="button" aria-current="false"><span aria-hidden="true">⌘</span><span>Trabajo</span></button>
- <button id="navTools" type="button" aria-current="false"><span aria-hidden="true">⚙</span><span>Herramientas</span></button>
-</nav>
-<script type="module" src="welcome.js"></script><script type="module" src="workspace-ui.js"></script><script type="module" src="app.js"></script></body></html>
+</body>
+</html>
