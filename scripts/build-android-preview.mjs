@@ -1,6 +1,6 @@
-# Genera una versión de prueba de CABALLERO para Android (sin publicar nada).
-# Requiere esbuild 0.24.2 instalado temporalmente; no modifica package.json.
-# Produce Raptor_CABALLERO_PRUEBA.html y CABALLERO_estados_PREVIEW.html.
+// Genera una versión de prueba de CABALLERO para Android (sin publicar nada).
+// Requiere esbuild 0.24.2 instalado temporalmente; no modifica package.json.
+// Produce Raptor_CABALLERO_PRUEBA.html y CABALLERO_estados_PREVIEW.html.
 // Genera VERSIONES DE PRUEBA de un solo archivo HTML para abrirlas en un móvil sin servidor, sin publicar y sin tocar el código de la app.
 //   Uso:  npm install --no-save esbuild@0.24.2   (una vez; no modifica package.json)
 //         node scripts/build-android-preview.mjs <carpeta-de-salida>
