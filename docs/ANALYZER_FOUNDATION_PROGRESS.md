@@ -49,3 +49,14 @@ Workflow de GitHub Actions: [Raptor Engine checks](https://github.com/acaballero
 ## Próximo paso
 
 Continuar con la etapa 1: revisar límites de tamaño, clasificación binaria, cancelación y falsos positivos con pruebas dirigidas. Después iniciar el parser local de JavaScript como etapa separada.
+
+
+## Complementos: primer componente integrado en la rama de trabajo
+
+- Se incorporó un registro interno explícito de complementos; no descarga ni ejecuta código externo.
+- Primer complemento: Acorn 8.15.0, parser JavaScript local y MIT, cargado de forma diferida únicamente al analizar archivos `.js`, `.mjs` o `.cjs`.
+- La copia vendorizada procede de la distribución de Acorn incluida en Node.js v24.13.1; su módulo declara versión 8.15.0. Se conserva la licencia MIT y el aviso de procedencia.
+- El complemento no ejecuta proyectos, no resuelve imports ni modifica archivos. Los errores de sintaxis se normalizan como hallazgos de parser con línea y columna.
+- JSX y TypeScript quedan expresamente fuera de la cobertura de este primer complemento.
+- El módulo se incluye en la salida estática y en la caché offline del Service Worker r48; la carga del parser es diferida.
+- La CI debe validar la integración antes de considerar esta etapa terminada. La prueba real en Android sigue pendiente.
