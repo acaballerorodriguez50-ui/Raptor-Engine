@@ -175,3 +175,27 @@ test('omite texto con UTF-8 inválido y lo informa sin sustituir bytes', async (
   assert.ok(broken.issues.some(issue => issue.code === 'Codificación inválida'));
   assert.ok(report.issues.some(issue => issue.path === 'src/broken.js'));
 });
+
+test('normaliza hallazgos con regla, severidad, ubicación, evidencia y método', async () => {
+  const report = await analyzeSnapshot({n:9}, fixture({
+    'src/app.js':'const safe = true;\\nconst result = eval("1");',
+    'config.json':'{mal}'
+  }));
+  const evalIssue = report.issues.find(issue => issue.code === 'Eval');
+  const jsonIssue = report.issues.find(issue => issue.code === 'JSON inválido');
+
+  assert.equal(evalIssue.ruleId, 'raptor.eval');
+  assert.equal(evalIssue.category, 'security-review');
+  assert.equal(evalIssue.severity, 'warning');
+  assert.deepEqual(evalIssue.location, {startLine:2,endLine:2});
+  assert.equal(evalIssue.evidence, 'const result = eval("1");');
+  assert.equal(evalIssue.explanation, evalIssue.detail);
+  assert.equal(evalIssue.confidence, 'medium');
+  assert.equal(evalIssue.method, 'static-heuristic');
+
+  assert.equal(jsonIssue.ruleId, 'raptor.json-invalido');
+  assert.equal(jsonIssue.severity, 'error');
+  assert.equal(jsonIssue.confidence, 'high');
+  assert.equal(jsonIssue.method, 'parser');
+  assert.equal(report.items.find(item => item.path === 'src/app.js').issues[0].ruleId, 'raptor.eval');
+});
