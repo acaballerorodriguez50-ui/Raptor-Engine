@@ -29,7 +29,7 @@ const inlineCssUrls = css => css.replace(/url\((['"]?)([^)'"]+)\1\)/g, (m, q, f)
 });
 const safeScript = js => js.replaceAll('</script', '<\\/script');
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const CSS_FILES = ['raptor.css', 'raptor-predator-core.css', 'safyr-identity.css', 'caballero-identity.css'];
+const CSS_FILES = ['raptor.css', 'raptor-predator-core.css',  'caballero-identity.css'];
 const BANNER = 'PRUEBA · identidad CABALLERO · versión ' + commit + ' · los datos de esta prueba son independientes de la app instalada';
 const BANNER_STYLE = 'margin:0 0 8px;padding:5px 10px;font:12px/1.35 system-ui,sans-serif;color:#a8b3c4;background:#161e2e;border:1px solid #3b4659;border-radius:8px';
 
@@ -59,7 +59,7 @@ writeFileSync(join(out, 'Raptor_CABALLERO_PRUEBA.html'), html);
 const css = CSS_FILES.map(f => inlineCssUrls(read(f))).join('\n');
 const msg = (cls, text, attrs = '') => '<div class="chat-msg chat-assistant ' + cls + '" ' + attrs + '><p>' + text + '</p></div>';
 const preview = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark"><title>CABALLERO · estados (maqueta)</title><style>${css}</style></head><body>
-<div role="note" style="${BANNER_STYLE}">MAQUETA de los estados visuales de Safyr · versión ${commit} · NO es la app: no ejecuta nada y no guarda nada</div>
+<div role="note" style="${BANNER_STYLE}">MAQUETA de los estados visuales de CABALLERO · versión ${commit} · NO es la app: no ejecuta nada y no guarda nada</div>
 <main class="chat-screen"><h2>Estados de CABALLERO</h2><p class="hint">En la app, cada estado solo aparece mientras Raptor realiza esa operación real. Aquí se muestran fijos para comparar.</p>
 <div class="chat-log">
 <div class="chat-msg chat-user"><p>¿Puedes analizar este script?</p></div>
