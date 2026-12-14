@@ -78,7 +78,7 @@ jobs:
         with:
           node-version: 22
       - name: Instalar dependencias de prueba
-        run: npm install --no-package-lock --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Validar código y pruebas
         run: |
           npm run check
