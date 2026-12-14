@@ -246,7 +246,7 @@ export function initChat({ engine, getActiveProject, onNavigate, doc = document 
     box.append(el('h4', '', 'Todavía no disponible'));
     for (const item of cap.external) box.append(el('p', 'chat-cap chat-cap-off', '✖ ' + item.label + '. ' + item.note));
   }
-  function greet() { addMessage('assistant', 'Hola. Soy Raptor. Puedo ayudarte a trabajar con tus proyectos: abrirlos, consultar archivos y versiones, analizarlos y preparar cambios para que los revises. Empieza en «Mis proyectos» o escribe «ayuda» para ver ejemplos. No guardo cambios sin tu aprobación.'); }
+  function greet() { addMessage('assistant', 'Hola. Soy Raptor. Puedo ayudarte a trabajar con tus proyectos: abrirlos, consultar archivos y versiones, analizarlos y preparar cambios para que los revises. Empieza en «Mis proyectos» o escribe «ayuda» para ver ejemplos. Trabajo localmente, sin IA externa, y no guardo cambios sin tu aprobación.'); }
   renderCapabilities(); greet(); void refreshProject();
   return Object.freeze({ refreshProject, closeDrawer, hideWorkspace, submit });
 }
