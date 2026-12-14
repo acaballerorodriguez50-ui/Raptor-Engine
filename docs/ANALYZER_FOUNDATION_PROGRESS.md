@@ -60,3 +60,14 @@ Continuar con la etapa 1: revisar límites de tamaño, clasificación binaria, c
 - JSX y TypeScript quedan expresamente fuera de la cobertura de este primer complemento.
 - El módulo se incluye en la salida estática y en la caché offline del Service Worker r48; la carga del parser es diferida.
 - La CI debe validar la integración antes de considerar esta etapa terminada. La prueba real en Android sigue pendiente.
+
+
+## Validación CI del primer complemento
+
+- Workflow de validación: [Raptor Engine checks](https://github.com/acaballerorodriguez50-ui/oc-developer-assistant/actions/runs/49300628781).
+- Commit de código validado: `5a487e9d4cd0764aae935eb20677e17ad238ca40`.
+- Sintaxis JavaScript: 77 archivos comprobados, sin errores.
+- Pruebas automatizadas: 550 superadas, 0 fallidas.
+- Construcción de salida Cloudflare Pages: 44 recursos preparados; no se publicó ni desplegó.
+- Caché offline: revisión r48; las 43 claves declaradas y la huella fueron verificadas por las pruebas.
+- Prueba real en Android: pendiente. La integración sigue en una solicitud de revisión en borrador y no se ha fusionado.
