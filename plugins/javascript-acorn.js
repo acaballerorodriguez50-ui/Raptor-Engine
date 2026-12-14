@@ -6,13 +6,14 @@ const plugin = {
   version: VERSION,
   analyze(source, {path="",signal}={}) {
     if (signal?.aborted) throw new Error("Análisis cancelado");
-    const sourceType = /\\.cjs$/i.test(path) ? "script" : "module";
+    const sourceType = /\.cjs$/i.test(path) ? "script" : "module";
     try {
       acorn.parse(source, {
         ecmaVersion: "latest",
         sourceType,
         locations: true,
         allowHashBang: true,
+        allowReturnOutsideFunction: sourceType === "script",
         sourceFile: path || undefined
       });
       if (signal?.aborted) throw new Error("Análisis cancelado");
