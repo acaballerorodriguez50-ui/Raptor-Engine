@@ -2,7 +2,7 @@
 
 Fecha: 2026-12-14
 Rama: `work/raptor-analyzer-foundation-2026-12-14`
-Estado: primera corrección de fiabilidad implementada y validada en CI; etapa 1 todavía abierta.
+Estado: dos mejoras de la base implementadas y validadas en CI; etapa 1 todavía abierta.
 
 ## Cambios realizados
 
@@ -14,13 +14,16 @@ Estado: primera corrección de fiabilidad implementada y validada en CI; etapa 1
 6. Se agregó una prueba que verifica que el archivo inválido se omite y que otro archivo UTF-8 válido del mismo proyecto continúa analizándose.
 7. Se actualizó la revisión de caché del Service Worker a `oc-dev-0.3.3-r46` y se recalculó su huella.
 8. Se corrigió una prueba de interfaz que fijaba la revisión de caché en `r44`; ahora admite cualquier revisión `rN`.
+9. Se normalizaron los hallazgos sin retirar los campos anteriores que consumen la interfaz y el motor de aprendizaje: `ruleId`, `category`, `severity`, `location`, `evidence`, `explanation`, `confidence` y `method`.
+10. La evidencia conserva una línea del archivo, limitada a 240 caracteres; se indica cuando se recorta. Los hallazgos sin línea conservan evidencia nula.
+11. Se añadieron pruebas de metadatos y compatibilidad de hallazgos, y se actualizó la caché del Service Worker a `oc-dev-0.3.3-r47` con su huella recalculada.
 
 ## Validación
 
-Workflow de GitHub Actions: [Raptor Engine checks](https://github.com/acaballerorodriguez50-ui/oc-developer-assistant/actions/runs/49296241444)
+Workflow de GitHub Actions: [Raptor Engine checks](https://github.com/acaballerorodriguez50-ui/oc-developer-assistant/actions/runs/49297340732)
 
 - Sintaxis JavaScript: superada.
-- Pruebas automatizadas: 542 superadas, 0 fallidas.
+- Pruebas automatizadas: 543 superadas, 0 fallidas.
 - Construcción de salida Pages: superada; no se publicó ni desplegó.
 - Huella de recursos del Service Worker: validada.
 - Prueba real en Android: pendiente.
@@ -33,6 +36,14 @@ Workflow de GitHub Actions: [Raptor Engine checks](https://github.com/acaballero
 - La ejecución en CI no sustituye las pruebas reales de uso en el teléfono Android.
 - No se modificaron `main`, producción, almacenamiento, coordinador de proyectos ni flujo de reparación.
 
+## Límites y decisiones del formato común
+
+- Se conservan `code`, `level`, `detail`, `path` y `line` para no romper los consumidores actuales.
+- `location` expresa por ahora líneas, no columnas ni rangos sintácticos precisos; esos datos requieren parsers que aún no están integrados.
+- La confianza es orientativa: `high` solo para el error confirmado por el parser JSON; las reglas heurísticas usan `medium`.
+- `security-review` significa que merece revisión, no que se haya demostrado una vulnerabilidad.
+- `method` diferencia el parser JSON de las reglas heurísticas actuales; no implica soporte de parser para otros lenguajes.
+
 ## Próximo paso
 
-Continuar con la etapa 1 de la especificación: revisar la forma común de los hallazgos, las ubicaciones y los límites/cancelación, sin cambiar el comportamiento existente sin pruebas. Después iniciar el parser local de JavaScript como etapa separada.
+Continuar con la etapa 1: revisar límites de tamaño, clasificación binaria, cancelación y falsos positivos con pruebas dirigidas. Después iniciar el parser local de JavaScript como etapa separada.
