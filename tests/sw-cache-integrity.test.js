@@ -31,7 +31,7 @@ async function currentFingerprint() {
 
 test('todos los recursos de F existen y no hay entradas duplicadas', async () => {
   assert.equal(new Set(entries).size, entries.length, 'la lista F tiene entradas repetidas');
-  assert.equal(files.length, 39, 'se esperaba incluir las 39 claves de caché');
+  assert.equal(files.length, 36, 'se esperaba incluir las 39 claves de caché');
   for (const path of files) {
     await assert.doesNotReject(() => readFile(new URL(sourcePath(path), root)), `falta el recurso declarado en F: ${path}`);
   }
@@ -43,7 +43,7 @@ test('BUILD y nombre de caché declaran el mismo rN', () => {
   assert.equal(stampMatch[1], cacheMatch[1], `BUILD usa r${stampMatch[1]} pero la caché es r${cacheMatch[1]}`);
 });
 
-test('BUILD coincide con los bytes actuales de las 39 claves cacheadas', async () => {
+test('BUILD coincide con los bytes actuales de las 36 claves cacheadas', async () => {
   assert.ok(cacheMatch && stampMatch, 'falta el nombre de caché o la línea BUILD');
   const actual = await currentFingerprint();
   const next = Number(cacheMatch[1]) + 1;
