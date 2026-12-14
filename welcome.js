@@ -22,5 +22,5 @@ if(panel&&skip&&!ENABLE_WELCOME_ANIMATION){
  };
  skip.addEventListener('click',close,{once:true});
  const reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
- timer=window.setTimeout(close,reduced?900:4300);
+ timer=window.setTimeout(close,reduced?0:1400);
 }
