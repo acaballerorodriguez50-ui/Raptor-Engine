@@ -31,7 +31,7 @@ async function currentFingerprint() {
 
 test('todos los recursos de F existen y no hay entradas duplicadas', async () => {
   assert.equal(new Set(entries).size, entries.length, 'la lista F tiene entradas repetidas');
-  assert.equal(files.length, 38, 'se esperaba incluir las 38 claves de caché');
+  assert.equal(files.length, 39, 'se esperaba incluir las 39 claves de caché');
   for (const path of files) {
     await assert.doesNotReject(() => readFile(new URL(sourcePath(path), root)), `falta el recurso declarado en F: ${path}`);
   }
