@@ -306,3 +306,60 @@ body:has(#chatScreen:not([hidden])) .chat-go-work[hidden]{display:none}
 body:has(#chatScreen:not([hidden])) .chat-project::before{content:"";width:22px;height:22px;margin-right:8px;vertical-align:middle;background:url('caballero-mark.svg') center/contain no-repeat;}
 .welcome-progress span{animation-duration:.9s}
 .welcome-emblem{animation-duration:.65s}
+
+
+/* CABALLERO — navegación y espacios de trabajo unificados en toda la aplicación. */
+#chatDrawerOpen{
+ position:fixed;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));
+ z-index:120;display:grid;place-items:center;width:44px;height:44px;min-height:44px;
+ margin:0;padding:0;border:1px solid #414141;border-radius:11px;
+ background:#171717;color:#f5f5f5;box-shadow:0 4px 18px #0008;
+}
+#chatDrawerOpen svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.app-header{padding-left:58px;min-height:56px}
+#chatDrawer{
+ position:fixed;inset:0 auto 0 0;z-index:140;width:min(86vw,320px);max-width:calc(100vw - 24px);
+ height:100dvh;max-height:100dvh;overflow-y:auto;overscroll-behavior:contain;
+ margin:0;padding:max(16px,env(safe-area-inset-top)) 13px calc(18px + env(safe-area-inset-bottom));
+ border:0;border-right:1px solid #303030;border-radius:0;background:#111;color:#f5f5f5;
+ box-shadow:18px 0 48px #000b;
+}
+#chatDrawer[hidden],#chatBackdrop[hidden]{display:none}
+#chatBackdrop{position:fixed;inset:0;z-index:130;background:#000b;backdrop-filter:blur(2px)}
+#chatDrawer .chat-drawer-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px;padding:0 0 13px;border:0;border-bottom:1px solid #303030;background:#111}
+#chatDrawer .drawer-brand{display:flex;align-items:center;gap:10px;min-width:0}
+#chatDrawer .drawer-brand img{display:block;width:38px;height:38px;object-fit:contain}
+#chatDrawer .drawer-brand h2{margin:0;color:#fff;font-size:16px;letter-spacing:.02em}
+#chatDrawer .drawer-brand small{color:#999;font-size:11px}
+#chatDrawer .drawer-close{width:40px;min-height:40px;margin:0;padding:0;border:1px solid #414141;background:#1b1b1b;color:#eee;font-size:22px}
+#chatDrawer .chat-drawer-nav{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;border:0;background:transparent}
+#chatDrawer .chat-drawer-nav button{display:flex;align-items:center;gap:12px;width:100%;min-height:47px;margin:0;padding:9px 12px;border:1px solid transparent;border-radius:9px;background:transparent;color:#ddd;text-align:left;font-size:14px;font-weight:550}
+#chatDrawer .chat-drawer-nav button[aria-current="page"]{border-color:#682525;background:#291515;color:#fff}
+#chatDrawer .chat-drawer-nav button[aria-current="page"] .drawer-icon{color:#ef5555}
+#chatDrawer .drawer-icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#chatDrawer .drawer-section-label{margin:16px 9px 6px;color:#888;font-size:10px;font-weight:800;letter-spacing:.13em}
+#chatDrawer section:not(.chat-drawer-nav){margin:12px 0;padding:11px;border:1px solid #303030;border-radius:10px;background:#171717}
+#chatDrawer section h3{color:#eee;font-size:13px}
+#chatDrawer .hint{color:#aaa;font-size:12px}
+#chatDrawer .drawer-new{margin-top:12px;border:1px solid #454545;border-radius:9px;background:#1b1b1b;color:#fff}
+.chat-project::before{
+ content:"";display:inline-block;flex:0 0 23px;width:23px;height:23px;margin-right:9px;
+ vertical-align:middle;background:url('caballero-mark.svg') center/contain no-repeat;
+}
+#chatScreen:not([hidden]) .chat-project::before{content:"";display:inline-block}
+#chatScreen:not([hidden]) .chat-project{display:flex;align-items:center;gap:4px}
+#chatScreen:not([hidden]) .chat-project::before{margin-right:7px}
+#work,#home,#toolsScreen,#settingsScreen{color:#f5f5f5}
+#home>section,#work>section,#toolsScreen>section,#settingsScreen>section,
+#home>details,#work>details,#toolsScreen>details,#settingsScreen>details{
+ background:#151515;border-color:#303030;box-shadow:none;
+}
+#work .workspace-group>summary,#home details>summary{color:#f5f5f5}
+#work .workspace-nav{background:#101010;border-color:#303030}
+#work .workspace-nav button[aria-selected="true"]{background:#2a1515;border-color:#d62828;color:#fff}
+#work label,#home label,#settingsScreen label{color:#eee}
+#work .hint,#home .hint,#toolsScreen .hint,#settingsScreen .hint{color:#aaa}
+@media(max-width:480px){
+ .app-header{padding-left:54px}
+ #chatDrawer{width:min(88vw,320px)}
+}
