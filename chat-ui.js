@@ -4,7 +4,7 @@ import { MAX_FRAGMENT } from './change-flow.js';
 import { classify } from './chat-engine.js';
 const MAX_MESSAGES = 60, MAX_ISSUES_SHOWN = 100, MAX_FILE_CHARS = 20000;
 // Estados visuales de Safyr. Solo existen mientras se espera una operación real del motor; el CSS los dibuja con data-safyr.
-const SAFYR_LABELS = { replying: 'Raptor está escribiendo una respuesta…', analyzing: 'Raptor está analizando el proyecto…', processing: 'Raptor está ejecutando una tarea…', creating: 'Raptor está preparando una propuesta…', preparing: 'Raptor está preparando un cambio…', reading: 'Raptor está consultando los datos…', switching: 'Raptor está cambiando de proyecto…', error: 'Safyr no pudo completar la operación.' };
+const SAFYR_LABELS = { replying: 'Raptor está escribiendo una respuesta…', analyzing: 'Raptor está analizando el proyecto…', processing: 'Raptor está ejecutando una tarea…', creating: 'Raptor está preparando una propuesta…', preparing: 'Raptor está preparando un cambio…', reading: 'Raptor está consultando los datos…', switching: 'Raptor está cambiando de proyecto…', error: 'Raptor no pudo completar la operación.' };
 const SAFYR_ICONS = { replying: '✎', analyzing: '⌕', processing: '⚙', creating: '✧', preparing: '✧', reading: '▤', switching: '⇄', error: '!' };
 const PROCESSING_ACTIONS = new Set(['prepare-change', 'accept-change', 'accept-creation', 'confirm-restore']);
 const READING_ACTIONS = new Set(['read-file']);
@@ -246,7 +246,7 @@ export function initChat({ engine, getActiveProject, onNavigate, doc = document 
     box.append(el('h4', '', 'Todavía no disponible'));
     for (const item of cap.external) box.append(el('p', 'chat-cap chat-cap-off', '✖ ' + item.label + '. ' + item.note));
   }
-  function greet() { addMessage('assistant', 'Hola. Soy Raptor. Trabajo sin conexión y sin IA externa: reconozco órdenes concretas y uso las herramientas reales de tus proyectos. Escribe «ayuda» para ver ejemplos. No guardo nada sin tu aprobación.'); }
+  function greet() { addMessage('assistant', 'Hola. Soy Raptor. Puedo ayudarte a trabajar con tus proyectos: abrirlos, consultar archivos y versiones, analizarlos y preparar cambios para que los revises. Empieza en «Mis proyectos» o escribe «ayuda» para ver ejemplos. No guardo cambios sin tu aprobación.'); }
   renderCapabilities(); greet(); void refreshProject();
   return Object.freeze({ refreshProject, closeDrawer, hideWorkspace, submit });
 }
