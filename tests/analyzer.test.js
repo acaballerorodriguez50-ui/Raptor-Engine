@@ -217,3 +217,12 @@ test('respeta el límite exacto de 1 MiB y acota la evidencia de líneas extensa
   assert.equal(finding.evidenceTruncated, true);
   assert.equal(finding.path, 'src/long.js');
 });
+
+test('rechaza inmediatamente una señal de cancelación ya activada', async () => {
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(
+    () => analyzeSnapshot({n:11}, fixture({'src/app.js':'const ready = true;'}), {signal:controller.signal}),
+    /Análisis cancelado/
+  );
+});
