@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 
+// Verificación de integridad del conjunto completo de recursos offline.
 const root = new URL('../', import.meta.url);
 const swSource = await readFile(new URL('sw.js', root), 'utf8');
 const listMatch = swSource.match(/\bF=\[([^\]]*)\]/);
