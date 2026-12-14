@@ -135,12 +135,14 @@ export async function analyzeSnapshot(snapshot,files,{signal}={}){
   if(binary){binaryCount++;analysisStatus='binary-skipped'}
   else if(bytes.length>MAX_TEXT_BYTES){skippedLargeCount++;analysisStatus='size-limit'}
   else {
-   try{report=inspectText(path,decoder.decode(bytes),info.extension);textCount++}
-   catch(error){
+   let decoded;
+   try{decoded=decoder.decode(bytes)}
+   catch{
     invalidEncodingCount++;
     analysisStatus='encoding-invalid';
     report.issues.push({level:'review',code:'Codificación inválida',detail:'El archivo contiene bytes que no forman texto UTF-8 válido; se omitió su análisis para evitar interpretar contenido alterado.',line:null});
    }
+   if(analysisStatus==='analyzed'){report=inspectText(path,decoded,info.extension);textCount++}
   }
   for(const issue of report.issues)issues.push({...issue,path});
   const item={path,size:bytes.length,...info,isText:isText&&analysisStatus==='analyzed',isBinary:binary,analysisStatus,lines:report.lines,issues:report.issues};
