@@ -224,7 +224,7 @@ body.workspace-ready .workspace-group[open]>summary{display:none}
 [hidden].chat-backdrop,[hidden].chat-drawer,[hidden].chat-workspace{display:none}
 
 
-/* Safyr — chat unificado: reglas únicas, plata perlada y distribución estable. */
+/* Raptor — chat unificado: reglas únicas, plata perlada y distribución estable. */
 html,body{width:100%;min-height:100%;margin:0}
 body:has(#chatScreen:not([hidden])){display:flex;flex-direction:column;width:100%;height:100dvh;min-height:0;max-width:none;margin:0;padding:0;overflow:hidden;background:radial-gradient(ellipse at 50% -18%,#becad822,transparent 48%),linear-gradient(180deg,#171d26,#111720 52%,#0d131b)}
 body:has(#chatScreen:not([hidden])) #chatScreen{position:relative;isolation:isolate;display:flex;flex:1 1 auto;flex-direction:column;gap:0;width:100%;height:auto;min-width:0;min-height:0;max-width:none;margin:0;padding:0;background:transparent;overflow:hidden}
@@ -268,29 +268,29 @@ body:has(#chatScreen:not([hidden])) .chat-drawer-nav button[aria-current="page"]
 .chat-wait{display:flex;align-items:flex-start;gap:10px;min-width:0;padding:12px 14px;border:1px solid #8794a466;border-radius:13px;background:linear-gradient(145deg,#252f3b,#1a232e)}
 .chat-state-icon{display:inline-grid;place-items:center;flex:0 0 27px;width:27px;height:27px;margin-top:1px;border:1px solid #aeb9c677;border-radius:9px;color:#c9d3df;font-size:18px;line-height:1;font-weight:700}
 .chat-state-label{flex:1;min-width:0;color:#dce3ea;font-size:14px;line-height:1.55}
-.chat-wait[data-safyr="analyzing"] .chat-state-icon{animation:safyr-analyze 1.8s ease-in-out infinite}
-.chat-wait[data-safyr="replying"] .chat-state-icon{animation:safyr-writing .9s ease-in-out infinite alternate}
-.chat-wait[data-safyr="processing"] .chat-state-icon{animation:safyr-process 3.2s linear infinite}
-.chat-wait[data-safyr="preparing"] .chat-state-icon{animation:safyr-prepare 1.4s ease-in-out infinite}
-.chat-wait[data-safyr="creating"] .chat-state-icon{animation:safyr-prepare 1.4s ease-in-out infinite}
-.chat-wait[data-safyr="reading"] .chat-state-icon{animation:safyr-reading 1.2s ease-in-out infinite}
-.chat-wait[data-safyr="switching"] .chat-state-icon{animation:safyr-switch .9s ease-in-out infinite alternate}
-.chat-state-complete{border-color:#67c49a88;color:#82d5ad;animation:safyr-complete .35s ease-out both}
+.chat-wait[data-raptor="analyzing"] .chat-state-icon{animation:raptor-analyze 1.8s ease-in-out infinite}
+.chat-wait[data-raptor="replying"] .chat-state-icon{animation:raptor-writing .9s ease-in-out infinite alternate}
+.chat-wait[data-raptor="processing"] .chat-state-icon{animation:raptor-process 3.2s linear infinite}
+.chat-wait[data-raptor="preparing"] .chat-state-icon{animation:raptor-prepare 1.4s ease-in-out infinite}
+.chat-wait[data-raptor="creating"] .chat-state-icon{animation:raptor-prepare 1.4s ease-in-out infinite}
+.chat-wait[data-raptor="reading"] .chat-state-icon{animation:raptor-reading 1.2s ease-in-out infinite}
+.chat-wait[data-raptor="switching"] .chat-state-icon{animation:raptor-switch .9s ease-in-out infinite alternate}
+.chat-state-complete{border-color:#67c49a88;color:#82d5ad;animation:raptor-complete .35s ease-out both}
 .chat-state-error{border-color:#ef929288;color:#f08c8c}
-@keyframes safyr-analyze{0%,100%{transform:rotate(-8deg) scale(.96);opacity:.72}50%{transform:rotate(8deg) scale(1.06);opacity:1}}
-@keyframes safyr-writing{from{transform:translateY(1px) rotate(-7deg);opacity:.65}to{transform:translateY(-2px) rotate(7deg);opacity:1}}
-@keyframes safyr-process{to{transform:rotate(360deg)}}
-@keyframes safyr-prepare{0%,100%{transform:scale(.94);opacity:.7}50%{transform:scale(1.08);opacity:1}}
-@keyframes safyr-reading{0%,100%{opacity:.55;transform:translateY(0)}50%{opacity:1;transform:translateY(-2px)}}
-@keyframes safyr-switch{from{transform:translateX(-2px)}to{transform:translateX(2px)}}
-@keyframes safyr-complete{from{transform:scale(.72);opacity:.35}to{transform:scale(1);opacity:1}}
+@keyframes raptor-analyze{0%,100%{transform:rotate(-8deg) scale(.96);opacity:.72}50%{transform:rotate(8deg) scale(1.06);opacity:1}}
+@keyframes raptor-writing{from{transform:translateY(1px) rotate(-7deg);opacity:.65}to{transform:translateY(-2px) rotate(7deg);opacity:1}}
+@keyframes raptor-process{to{transform:rotate(360deg)}}
+@keyframes raptor-prepare{0%,100%{transform:scale(.94);opacity:.7}50%{transform:scale(1.08);opacity:1}}
+@keyframes raptor-reading{0%,100%{opacity:.55;transform:translateY(0)}50%{opacity:1;transform:translateY(-2px)}}
+@keyframes raptor-switch{from{transform:translateX(-2px)}to{transform:translateX(2px)}}
+@keyframes raptor-complete{from{transform:scale(.72);opacity:.35}to{transform:scale(1);opacity:1}}
 @media(max-width:480px){body:has(#chatScreen:not([hidden])) .chat-log{padding-left:16px;padding-right:16px;gap:21px}body:has(#chatScreen:not([hidden])) .chat-user{max-width:90%}body:has(#chatScreen:not([hidden])) .chat-assistant{padding-left:43px}body:has(#chatScreen:not([hidden])) .chat-assistant::before{width:29px;height:29px}body:has(#chatScreen:not([hidden])) .chat-composer{width:calc(100% - 18px);padding-left:13px;padding-right:8px}}
 @media(max-height:520px){body:has(#chatScreen:not([hidden])) .chat-log{padding-top:58px;gap:15px}body:has(#chatScreen:not([hidden])) .chat-composer{margin-bottom:4px}body:has(#chatScreen:not([hidden])) .chat-composer textarea{max-height:18dvh}}
 @media(prefers-reduced-motion:reduce){body:has(#chatScreen:not([hidden])) .chat-log{scroll-behavior:auto}body:has(#chatScreen:not([hidden])) .chat-composer,body:has(#chatScreen:not([hidden])) .chat-composer textarea{transition:none}.chat-drawer:not([hidden]){animation:none}.chat-wait .chat-state-icon,.chat-state-complete{animation:none!important}}
 @media(forced-colors:active){body:has(#chatScreen:not([hidden])) .chat-composer{border:1px solid CanvasText}body:has(#chatScreen:not([hidden])) .chat-user{border:1px solid CanvasText}}
 
 
-/* Safyr — coherencia de conversación y compositor integrado.
+/* Raptor — coherencia de conversación y compositor integrado.
    Todos los mensajes de Raptor comparten la misma superficie tipográfica; solo el usuario usa burbuja. */
 body:has(#chatScreen:not([hidden])) .chat-log{gap:28px;padding-bottom:18px}
 body:has(#chatScreen:not([hidden])) .chat-msg.chat-assistant,
