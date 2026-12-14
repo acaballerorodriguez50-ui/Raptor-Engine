@@ -43,7 +43,7 @@ test('BUILD y nombre de caché declaran el mismo rN', () => {
   assert.equal(stampMatch[1], cacheMatch[1], `BUILD usa r${stampMatch[1]} pero la caché es r${cacheMatch[1]}`);
 });
 
-test('BUILD coincide con los bytes actuales de las 38 claves cacheadas', async () => {
+test('BUILD coincide con los bytes actuales de las 39 claves cacheadas', async () => {
   assert.ok(cacheMatch && stampMatch, 'falta el nombre de caché o la línea BUILD');
   const actual = await currentFingerprint();
   const next = Number(cacheMatch[1]) + 1;
