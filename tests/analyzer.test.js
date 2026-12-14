@@ -240,7 +240,7 @@ test('registra Acorn como complemento local y reemplazable', () => {
 
 test('Acorn detecta sintaxis JavaScript inválida con ubicación precisa', async () => {
   const report = await analyzeSnapshot({n:12}, fixture({
-    'src/broken.js':'const ready = true;\nfunction broken( {\n'
+    'src/broken.js':'const ready = true;\nconst = ;\n'
   }));
   const finding = report.issues.find(issue => issue.code === 'JavaScript inválido');
   assert.ok(finding);
@@ -249,7 +249,7 @@ test('Acorn detecta sintaxis JavaScript inválida con ubicación precisa', async
   assert.equal(finding.confidence, 'high');
   assert.equal(finding.line, 2);
   assert.ok(finding.location.startColumn >= 1);
-  assert.equal(finding.evidence, 'function broken( {');
+  assert.equal(finding.evidence, 'const = ;');
 });
 
 test('Acorn no confunde comentarios ni cadenas con sintaxis ejecutable', async () => {
