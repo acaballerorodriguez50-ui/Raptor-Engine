@@ -3,3 +3,4 @@ No forma parte de la versión principal.
 Actualización de vista previa: comodidad de trabajo CABALLERO.
 Validación de caché r46 actualizada.
 Ejecución final de pruebas r46.
+Retirar Safyr y probar emblema CABALLERO.
