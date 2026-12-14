@@ -178,7 +178,7 @@ test('omite texto con UTF-8 inválido y lo informa sin sustituir bytes', async (
 
 test('normaliza hallazgos con regla, severidad, ubicación, evidencia y método', async () => {
   const report = await analyzeSnapshot({n:9}, fixture({
-    'src/app.js':'const safe = true;\\nconst result = eval("1");',
+    'src/app.js':'const safe = true;\nconst result = eval("1");',
     'config.json':'{mal}'
   }));
   const evalIssue = report.issues.find(issue => issue.code === 'Eval');
