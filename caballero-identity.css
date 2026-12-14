@@ -230,3 +230,18 @@ body:has(#chatScreen:not([hidden])) .chat-project::before{content:"CABALLERO"}
  body:has(#chatScreen:not([hidden])) .chat-composer,
  body:has(#chatScreen:not([hidden])) .chat-composer textarea{transition:none}
 }
+
+body:has(#chatScreen:not([hidden])) .chat-assistant::before{
+  content:"R";display:grid;place-items:center;background:#d62828!important;
+  background-image:none!important;color:#fff;font-size:16px;font-weight:850;
+  letter-spacing:-.04em;filter:none;
+}
+body:has(#chatScreen:not([hidden])) .chat-state-complete{color:#fff;border-color:#5a5a5a;background:#292929}
+body:has(#chatScreen:not([hidden])) .chat-actions button,
+body:has(#chatScreen:not([hidden])) .chat-ws-actions button{
+  border-color:#444;background:#202020;color:#f2f2f2;
+}
+body:has(#chatScreen:not([hidden])) .chat-actions button.primary,
+body:has(#chatScreen:not([hidden])) .chat-ws-actions button.primary{
+  border-color:#d62828;background:#d62828;color:#fff;
+}
