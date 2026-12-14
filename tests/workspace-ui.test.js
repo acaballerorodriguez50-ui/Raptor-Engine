@@ -307,3 +307,8 @@ test('el historial antiguo conserva el nombre de archivo usado por cada entrada'
  assert.match(legacyImport,/previewOnly:true/);
  assert.match(legacyImport,/const lessons=await o\.lessons\.all\(\),refs=new Set\(lessons\.filter\(x=>x\.scope==='project'&&x\.projectId===projectId\)/);
 });
+
+test('la navegación desde Chat carga el proyecto activo antes de mostrar su espacio de trabajo o historial',()=>{
+ assert.match(app,/if\(currentView==='work'\)window\.RaptorWorkspace\?\.activate\('files'\);else void openProject\(pid\)/);
+ assert.match(app,/if\(currentView==='work'\)window\.RaptorWorkspace\?\.activate\('history'\);else void openProject\(pid\)\.then\(\(\)=>window\.RaptorWorkspace\?\.activate\('history'\)\)/);
+});
