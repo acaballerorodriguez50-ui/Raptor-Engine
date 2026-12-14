@@ -1,7 +1,7 @@
 // Los registros de copia se validan por proyecto y por eventos nuevos de esta ejecución.
 // Autodiagnóstico v0.3.1. Usa una base temporal (prefijo oc-selftest-). La elimina al terminar una ejecución normal; si no puede verificar su contenido o encuentra datos previos, la conserva y avisa.
 // Cada fila es [nombre, estado, detalle]. Estados: ok (superada) · fail (fallida) · warn (aviso: no es un fallo del código) · skip (NO comprobada).
-import*as db from './db.js';import*as V from './vcs.js';import{zip,unzip,crc,checkPath,LIM}from './zip.js';import{analyzeSnapshot,classifyFile}from'./analyzer.js';import{preparePatch}from'./patch.js';import{saveLesson,listLessons,updateLessonState,createProposal,updateProposalStatus,proposeFromIssue,listProposals,findRelevantLessons,findHistoricalLessons,ensureInitialLessons}from'./learning.js';
+import*as db from './db.js';import*as V from './vcs.js';import{zip,unzip,crc,checkPath,LIM}from './zip.js';import{analyzeSnapshot,classifyFile}from'./analyzer.js';import{listAnalyzerPlugins,loadAnalyzerPlugin}from'./analyzer-plugins.js';import{preparePatch}from'./patch.js';import{saveLesson,listLessons,updateLessonState,createProposal,updateProposalStatus,proposeFromIssue,listProposals,findRelevantLessons,findHistoricalLessons,ensureInitialLessons}from'./learning.js';
 const e=new TextEncoder(),D=new TextDecoder(),F=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,e.encode(v)]));
 const BOOT=crypto.randomUUID(); // identifica esta carga de la app: una marca de persistencia solo vale si es de OTRA carga
 export const shouldCheckLegacyCaches=registration=>!registration?.waiting&&!registration?.installing;
@@ -17,6 +17,7 @@ export async function run(opts={}){const r=[],add=(n,s,d='')=>r.push([n,s,d]);
  const X=async(n,f,rx)=>{try{await f();add(n,'fail','debía fallar y no falló')}catch(x){const ok=!rx||(typeof rx==='function'?rx(x):rx.test(x.message));add(n,ok?'ok':'fail',x.message)}};
  const deleteLesson=async id=>{const d=await db.open();await new Promise((resolve,reject)=>{const tx=d.transaction(['lessons'],'readwrite');tx.objectStore('lessons').delete(id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)})};
  const nav=globalThis.navigator,sleep=ms=>new Promise(r=>setTimeout(r,ms));
+ await T('Complemento local Acorn disponible',async()=>{const p=listAnalyzerPlugins().find(x=>x.id==='javascript-acorn');if(!p||p.version!=='8.15.0')return false;const plugin=await loadAnalyzerPlugin(p.id),result=plugin.analyze('const = ;',{path:'selftest.js'});return result.issues.length===1&&result.issues[0].code==='JavaScript inválido'?'Acorn '+p.version+' · análisis local disponible':false});
  // No borrar automáticamente otras bases temporales: podrían pertenecer a otra pestaña o prueba activa.
  // Seleccionar primero una base temporal y comprobar el aislamiento ANTES de cualquier escritura.
  const nm=db.TEMP+crypto.randomUUID().replaceAll('-','');db.use(nm);
