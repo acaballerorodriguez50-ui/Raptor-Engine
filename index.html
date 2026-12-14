@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101519">
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#090909">
 <link rel="manifest" href="manifest.json"><link rel="icon" type="image/svg+xml" href="raptor-predator-core.svg"><meta name="color-scheme" content="dark"><title>Raptor Engine</title><link rel="stylesheet" href="raptor.css"><link rel="stylesheet" href="raptor-predator-core.css"><link rel="stylesheet" href="safyr-identity.css"><link rel="stylesheet" href="caballero-identity.css"></head><body class="welcome-active">
 <section id="predatorWelcome" class="predator-welcome" aria-label="Bienvenida a Raptor Engine" aria-live="polite">
  <button id="welcomeSkip" class="welcome-skip" type="button" aria-label="Entrar ahora">Entrar</button>
@@ -8,7 +8,7 @@
    <p class="welcome-kicker">TU TALLER DIGITAL</p>
    <h2>Piensa en grande. Trabaja con calma. Construye algo extraordinario.</h2>
    <p>Raptor mantiene tus proyectos organizados y protegidos mientras tú te concentras en crear.</p>
-   <div class="welcome-signature"><span>RAPTOR ENGINE</span><span>PREDATOR CORE</span></div>
+   <div class="welcome-signature"><span>RAPTOR ENGINE</span><span>CABALLERO</span></div>
   </div>
  </div>
  <div class="welcome-progress" aria-hidden="true"><span></span></div>
@@ -61,7 +61,7 @@
 
 <main id="toolsScreen" hidden>
  <section class="command-hero" aria-label="Centro de inicio">
-  <div class="command-copy"><p class="command-kicker">PREDATOR DEVELOPMENT SYSTEM</p><h2>DREAM<span>.</span> BUILD<span>.</span></h2><p>Tu centro de creación. Proyectos organizados, trabajo protegido y herramientas a tu alcance.</p></div>
+  <div class="command-copy"><p class="command-kicker">CABALLERO · RAPTOR ENGINE</p><h2>DREAM<span>.</span> BUILD<span>.</span></h2><p>Tu centro de creación. Proyectos organizados, trabajo protegido y herramientas a tu alcance.</p></div>
   <img src="safyr-emblem-192.webp" alt="" aria-hidden="true">
  </section>
  <h2>Inicio</h2>
@@ -75,7 +75,7 @@
 </main>
 <main id="settingsScreen" hidden>
  <div class="settings-heading"><h2>Configuración</h2><button id="settingsBack" class="sm" type="button">Volver</button></div>
- <section class="settings-group"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 0 17h1.2a2.3 2.3 0 0 0 1.6-3.9 1.6 1.6 0 0 1 1.1-2.7h1.6a3 3 0 0 0 3-3A8.5 8.5 0 0 0 12 3.5Z"/><path d="M7.5 10h.01M10.5 7.5h.01M15 8.5h.01M7.5 14h.01"/></svg>Apariencia</h3><p>Identidad visual activa: Safyr.</p><p class="hint">Plata perlada y titanio sobre grafito, con azul zafiro eléctrico reservado para las acciones principales y los elementos seleccionados.</p></section>
+ <section class="settings-group"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 0 17h1.2a2.3 2.3 0 0 0 1.6-3.9 1.6 1.6 0 0 1 1.1-2.7h1.6a3 3 0 0 0 3-3A8.5 8.5 0 0 0 12 3.5Z"/><path d="M7.5 10h.01M10.5 7.5h.01M15 8.5h.01M7.5 14h.01"/></svg>Apariencia</h3><p>Identidad visual activa: CABALLERO.</p><p class="hint">Negro y blanco como base, con rojo reservado para acciones principales y elementos seleccionados.</p></section>
  <section class="settings-group"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6M4 11.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>Almacenamiento</h3><p id="st" class="info"></p><div class="acc"><button class="big" id="pe">Proteger mis datos</button><small>Pide a Chrome que conserve los datos guardados cuando falte espacio. No modifica ni elimina proyectos.</small></div></section>
  <section class="settings-group"><h3>Inteligencia de Raptor</h3><p>El razonamiento local ya utiliza el analizador y la memoria de aprendizaje existentes.</p><p class="hint">La conexión con ChatGPT, DeepSeek y Claude está preparada a nivel de arquitectura, pero permanece desactivada hasta disponer de una pasarela segura. No pegues claves API en esta PWA: las credenciales en código de navegador pueden quedar expuestas.</p></section>
  <section class="settings-group"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 19 6v5c0 4.5-2.8 7.8-7 10-4.2-2.2-7-5.5-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>Seguridad</h3><p>Redacción automática de credenciales.</p><p class="hint">Raptor oculta patrones conocidos de claves privadas, tokens y contraseñas antes de guardar registros, mensajes y memoria. No modifica el contenido de los archivos del proyecto y no puede garantizar que detecte todos los secretos.</p></section>
@@ -208,7 +208,7 @@
 </main>
 <div id="chatBackdrop" class="chat-backdrop" hidden></div>
 <aside id="chatDrawer" class="chat-drawer" aria-label="Opciones de Raptor" hidden>
- <div class="chat-drawer-head"><div class="drawer-brand"><img src="safyr-emblem-192.webp" alt=""><div><h2>Raptor Engine</h2><small>Safyr · Navegación</small></div></div><button id="chatDrawerClose" class="drawer-close" type="button" aria-label="Cerrar menú">×</button></div>
+ <div class="chat-drawer-head"><div class="drawer-brand"><img src="safyr-emblem-192.webp" alt=""><div><h2>Raptor Engine</h2><small>Tu espacio de trabajo</small></div></div><button id="chatDrawerClose" class="drawer-close" type="button" aria-label="Cerrar menú">×</button></div>
   <section class="chat-drawer-nav" aria-label="Navegación">
   <p class="drawer-section-label">ESPACIO DE TRABAJO</p>
   <button type="button" data-chat-nav="chat" aria-current="page"><span class="drawer-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5.5h16v11H9l-5 3v-14Z"/><path d="M8 10h8M8 13.5h5"/></svg></span><span>Chat</span></button>
