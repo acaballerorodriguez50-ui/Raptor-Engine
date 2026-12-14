@@ -20,6 +20,8 @@ function activate(name,{scroll=false}={}){
   tab.tabIndex=active?0:-1;
  }
  if(hint)hint.textContent=DESCRIPTIONS[name]||'Área de trabajo del proyecto.';
+ const drawerNav=document.querySelectorAll('#chatDrawer [data-chat-nav]');
+ for(const item of drawerNav){const active=item.dataset.chatNav===(name==='history'?'history':'work');item.setAttribute('aria-current',active?'page':'false')}
  if(scroll)panel.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
  return true;
 }
