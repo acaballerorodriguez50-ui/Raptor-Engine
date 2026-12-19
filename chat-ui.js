@@ -65,7 +65,9 @@ export function initChat({ engine, getActiveProject, onNavigate, doc = document 
   const renderers = {
     analysis(v) {
       line(wsBody, 'chat-ws-meta', 'Versión #' + v.versionNumber + ' · ' + v.fileCount + ' archivo(s) · ' + v.totalBytes + ' bytes');
-      if (!v.issues.length) line(wsBody, 'chat-ws-note', 'No se encontraron avisos.');
+      const delivery = v.delivery || { label: 'No verificado', reason: 'No se recibió una evaluación completa del estado de entrega.' };
+      line(wsBody, 'chat-ws-meta', 'Estado operativo: ' + delivery.label + '. ' + delivery.reason);
+      if (!v.issues.length) line(wsBody, 'chat-ws-note', 'No se encontraron avisos en los archivos examinados.');
       for (const issue of v.issues.slice(0, MAX_ISSUES_SHOWN)) line(wsBody, 'chat-issue chat-level-' + issue.level, '[' + String(issue.level).toUpperCase() + '] ' + issue.path + (issue.line ? ':' + issue.line : '') + ' — ' + issue.code + ': ' + issue.detail);
       if ((v.issueTotal ?? v.issues.length) > Math.min(v.issues.length, MAX_ISSUES_SHOWN)) line(wsBody, 'chat-ws-note', 'Se muestran los primeros ' + Math.min(v.issues.length, MAX_ISSUES_SHOWN) + ' de ' + (v.issueTotal ?? v.issues.length) + ' resultados.');
       for (const limit of v.limitations || []) line(wsBody, 'chat-ws-note', '• ' + limit);
