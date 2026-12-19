@@ -533,8 +533,9 @@ const chatTools={
  analyze:()=>chatBusy(async()=>{
   const{p,head}=await chatHead();
   const{latest,report}=await projectAnalysis.request({projectId:p.id,expectedVersionId:head.id});
-  return{projectName:p.name,versionNumber:latest.n,fileCount:report.fileCount,totalBytes:report.totalBytes,issueTotal:report.issues.length,
-   issues:report.issues.slice(0,200).map(i=>({level:i.level,path:i.path,line:i.line,code:i.code,detail:i.detail})),limitations:report.limitations}
+  const delivery=assessAnalysisDelivery(report);
+  return{projectName:redactSecrets(p.name).value,versionNumber:latest.n,fileCount:report.fileCount,totalBytes:report.totalBytes,issueTotal:report.issues.length,delivery,satisfactory:delivery.status==='ready',
+   issues:report.issues.slice(0,200).map(i=>({level:i.level,path:i.path,line:i.line,code:i.code,detail:i.detail,evidence:i.evidence})),limitations:report.limitations}
  }),
  // Lectura bajo demanda: la lista sale del árbol de la versión (rutas), sin cargar el contenido de ningún archivo.
  async listFilePaths(){const{p,head}=await chatHead();return{projectName:p.name,versionNumber:head.n,paths:(await V.readPaths(head.id)).sort((a,b)=>a.localeCompare(b,'es'))}},
