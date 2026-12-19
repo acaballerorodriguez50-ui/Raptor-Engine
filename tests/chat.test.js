@@ -203,6 +203,12 @@ test('app.js: el bloque del chat usa el motor y no incorpora almacenamiento, red
   assert.ok(!/localStorage|sessionStorage|fetch\(|srcdoc|iframe|innerHTML/.test(toolsBlock));
 });
 
+test('la vista del chat muestra el estado operativo del análisis', () => {
+  const ui = readFileSync(new URL('../chat-ui.js', import.meta.url), 'utf8');
+  assert.ok(ui.includes("line(wsBody, 'chat-ws-meta', 'Estado operativo: ' + delivery.label"));
+  assert.ok(ui.includes("No se recibió una evaluación completa del estado de entrega."));
+});
+
 test('herramientas reales: abrir proyecto, listar archivos, leer y analizar', async () => {
   const { context, project, engine } = await setup();
   assert.match((await engine.handle('analiza el proyecto')).text, /Primero necesito un proyecto/);
