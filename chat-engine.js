@@ -171,8 +171,10 @@ export function createChatEngine(tools = {}) {
       const counts = {};
       for (const issue of result.issues) counts[issue.level] = (counts[issue.level] || 0) + 1;
       const parts = Object.entries(counts).map(([level, n]) => n + ' ' + (LEVEL_NAME[level] || level));
+      const delivery = result.delivery || { label: 'No verificado', reason: 'No se recibió una evaluación completa del estado de entrega.' };
       const text = 'Análisis estático de «' + result.projectName + '» (versión #' + result.versionNumber + '): ' + result.fileCount + ' archivo(s). ' +
-        (result.issues.length ? 'Resultados: ' + parts.join(', ') + '. Los detalles están en el espacio de trabajo.' : 'No se encontraron avisos.') +
+        (result.issues.length ? 'Resultados: ' + parts.join(', ') + '. Los detalles están en el espacio de trabajo.' : 'No se encontraron avisos en los archivos examinados.') +
+        ' Estado operativo: ' + delivery.label + '. ' + delivery.reason +
         ' Es una revisión estática: no ejecuta el proyecto ni demuestra que funcione.';
       return reply(text, { view: { kind: 'analysis', title: 'Análisis de ' + result.projectName, ...result, counts } });
     },
