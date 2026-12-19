@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import {
   assessAnalysisDelivery,
   assertAnalysisDeliverable,
-  normalizeFinding
+  normalizeFinding,
+  analyzeSnapshot
 } from '../analyzer.js';
+import { readFileSync } from 'node:fs';
 
 const baseReport = overrides => ({
   fileCount: 1,
@@ -75,4 +77,29 @@ test('normalizeFinding redacta evidencia, detalle, explicación, ruta y otros te
   assert.match(finding.explanation, /REDACTADO/);
   assert.match(finding.path, /REDACTADO/);
   assert.match(finding.extra, /REDACTADO/);
+});
+
+test('analyzeSnapshot redacta secretos del texto, la ruta y el mensaje antes de devolver el informe', async () => {
+  const secret = 'ghp_abcdefghijklmnopqrstuvwxyz1234567890';
+  const path = 'src/' + secret + '.js';
+  const source = 'debugger; // ' + secret;
+  const report = await analyzeSnapshot({ n: 4, msg: 'Token ' + secret }, {
+    [path]: new TextEncoder().encode(source)
+  });
+  const serialized = JSON.stringify(report);
+  assert.ok(!serialized.includes(secret));
+  assert.match(report.items[0].path, /REDACTADO/);
+  assert.match(report.issues[0].evidence, /REDACTADO/);
+  assert.match(report.message, /REDACTADO/);
+});
+
+test('la ruta de exportación de la interfaz exige la compuerta central antes de crear el JSON', () => {
+  const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const start = app.indexOf("$('analysisExport').onclick=guard(async()=>{");
+  const end = app.indexOf("$('cmp').onclick=guard(async()=>{", start);
+  assert.ok(start >= 0 && end > start, 'no se encontró el controlador de exportación');
+  const handler = app.slice(start, end);
+  assert.ok(handler.includes('assertAnalysisDeliverable(current.report)'));
+  assert.ok(handler.includes('projectAnalysis.isCurrent(current.projectId,current.versionId)'));
+  assert.ok(handler.indexOf('assertAnalysisDeliverable') < handler.indexOf('new Blob'));
 });
