@@ -102,6 +102,7 @@ test('motor: analizar usa la herramienta real y presenta el informe en el espaci
   assert.equal(r.view.kind, 'analysis');
   assert.match(r.text, /1 error, 1 a revisar/);
   assert.match(r.text, /no ejecuta el proyecto/);
+  assert.match(r.text, /Estado operativo: No verificado/);
 });
 
 test('motor: sin proyecto activo no llama a ninguna herramienta de proyecto y orienta al usuario', async () => {
@@ -219,6 +220,9 @@ test('herramientas reales: abrir proyecto, listar archivos, leer y analizar', as
   assert.equal(analysis.view.fileCount, 3);
   assert.ok(analysis.view.issues.some(i => i.path === 'src/app.js'), 'el analizador real encuentra el TODO');
   assert.match(analysis.text, /versión #1/);
+  assert.equal(analysis.view.delivery.status, 'quarantine');
+  assert.equal(analysis.view.satisfactory, false);
+  assert.match(analysis.text, /Estado operativo: En cuarentena/);
 });
 
 test('herramientas reales: la selección del chat sobrevive a pasar por Proyectos (pid=null)', async () => {
