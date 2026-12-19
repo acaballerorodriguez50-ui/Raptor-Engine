@@ -174,7 +174,7 @@
   <summary>Análisis y aprendizaje</summary>
   <div class="acc"><button class="big primary" id="analyze">Analizar proyecto</button><button class="big" id="analysisCancel" type="button" hidden disabled>Cancelar análisis compartido</button><small>Revisa los archivos una sola vez. No ejecuta el código ni modifica el proyecto. Si el análisis se inició desde el Asistente, puedes cancelarlo desde aquí.</small></div>
   <details id="analysisAdvanced"><summary>Opciones avanzadas</summary><label class="learning-consent" for="analysisProposals"><input id="analysisProposals" type="checkbox"> Añadir razonamiento local y propuestas de mejora a este análisis.</label><p class="hint">Raptor aprovechará los mismos resultados y archivos ya cargados para comparar lecciones, explicar hipótesis y preparar propuestas. No volverá a cargar el proyecto ni a repetir el análisis estático.</p></details>
-  <section id="analysis" hidden><h3>Informe de análisis</h3><pre id="analysisOut"></pre></section>
+  <section id="analysis" hidden><h3>Informe de análisis</h3><p id="analysisDeliveryStatus" class="hint" role="status" aria-live="polite">Estado operativo pendiente de análisis.</p><button class="big primary" id="analysisExport" type="button" disabled>Exportación satisfactoria bloqueada</button><small class="hint">Solo se permite exportar como informe satisfactorio cuando la cobertura es completa y no quedan hallazgos que requieran revisión. El archivo JSON contiene evidencias redactadas.</small><pre id="analysisOut"></pre></section>
   <section id="learningPanel" aria-label="Aprendizaje de Raptor"></section>
  </details>
  <details id="workspaceChanges" class="workspace-group" data-workspace-panel="changes">
