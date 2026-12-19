@@ -1,4 +1,4 @@
-name: Vista previa temporal de KRIVEN CodeCheck
+name: Empaquetar vista previa local de KRIVEN CodeCheck
 
 on:
   push:
@@ -9,39 +9,26 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: raptor-engine-pages
+  group: kriven-codecheck-preview-artifact
   cancel-in-progress: true
 
 jobs:
-  preview:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  package-preview:
     runs-on: ubuntu-latest
     steps:
-      - name: Descargar la publicación principal actual
-        uses: actions/checkout@v4
-        with:
-          ref: main
-          path: main-source
-          persist-credentials: false
-
       - name: Descargar la candidata congelada
         uses: actions/checkout@v4
         with:
           ref: work/kriven-codecheck-utf8-2026-12-19
-          path: candidate-source
           persist-credentials: false
 
-      - name: Preparar sitio conservando la raíz pública
+      - name: Preparar paquete local
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p site/preview
+          mkdir -p preview
           assets=(
             index.html app.js assistant-editor.js coding-assistant-adapter.js
             coding-assistant-ui.js legacy-assistant-import.js db.js vcs.js zip.js
@@ -56,26 +43,31 @@ jobs:
             safyr-avatar-128.webp safyr-wings.svg
           )
           for asset in "${assets[@]}"; do
-            mkdir -p "site/$(dirname "$asset")" "site/preview/$(dirname "$asset")"
-            cp "main-source/$asset" "site/$asset"
-            cp "candidate-source/$asset" "site/preview/$asset"
+            mkdir -p "preview/$(dirname "$asset")"
+            cp "$asset" "preview/$asset"
           done
-          touch site/.nojekyll site/preview/.nojekyll
-          printf '%s\n' 'Vista previa temporal de KRIVEN CodeCheck.' > site/preview/PREVIEW-NOTICE.txt
-          printf '%s\n' 'Candidata: 9733722c3a488d526c11734fb27d1d81509d5ce6' >> site/preview/PREVIEW-NOTICE.txt
-          printf '%s\n' 'No es una publicación oficial. La raíz del sitio conserva main.' >> site/preview/PREVIEW-NOTICE.txt
+          touch preview/.nojekyll
+          cat > preview/PREVIEW-README.txt <<'EOF'
+          KRIVEN CodeCheck — vista previa local temporal
+          Candidata: 9733722c3a488d526c11734fb27d1d81509d5ce6
 
-      - name: Configurar GitHub Pages
-        uses: actions/configure-pages@v5
+          1. Extrae el ZIP en Descargas, dentro de una carpeta llamada kriven-codecheck-preview.
+          2. Abre Termux. Si aún no tienes Python: pkg install python
+          3. Si Termux todavía no tiene acceso al almacenamiento: termux-setup-storage
+          4. Ejecuta:
+             cd /storage/emulated/0/Download/kriven-codecheck-preview
+             python -m http.server 8765 --bind 127.0.0.1
+          5. Abre Chrome y visita http://127.0.0.1:8765/
+          6. Para detener el servidor, vuelve a Termux y pulsa Ctrl+C.
 
-      - name: Empaquetar sitio con vista previa aislada
-        uses: actions/upload-pages-artifact@v3
+          Es una vista previa de evaluación, no una publicación oficial.
+          No contiene datos de proyectos del usuario.
+          EOF
+
+      - name: Subir paquete de vista previa (3 días)
+        uses: actions/upload-artifact@v4
         with:
-          name: kriven-codecheck-preview-${{ github.run_id }}-${{ github.run_attempt }}
-          path: site/
-
-      - name: Publicar vista previa temporal
-        id: deployment
-        uses: actions/deploy-pages@v4
-        with:
-          artifact_name: kriven-codecheck-preview-${{ github.run_id }}-${{ github.run_attempt }}
+          name: kriven-codecheck-preview
+          path: preview/
+          if-no-files-found: error
+          retention-days: 3
