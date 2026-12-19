@@ -156,7 +156,7 @@ export async function analyzeSnapshot(snapshot,files,{signal}={}){
  for(let index=0;index<names.length;index++){
   if(signal?.aborted)throw Error('Análisis cancelado');
   if(index>0&&index%16===0){await new Promise(resolve=>setTimeout(resolve,0));if(signal?.aborted)throw Error('Análisis cancelado');}
-  const path=names[index];
+  const path=names[index],displayPath=redactSecrets(path).value;
   const bytes=files[path];if(!(bytes instanceof Uint8Array))continue;
   total+=bytes.length;
   const info=classifyFile(path);byType[info.type]=(byType[info.type]||0)+1;byCategory[info.category]=(byCategory[info.category]||0)+1;
@@ -190,7 +190,7 @@ export async function analyzeSnapshot(snapshot,files,{signal}={}){
   }
   const normalizedIssues=report.issues.map(issue=>normalizeFinding({...issue,path},path,sourceText));
   issues.push(...normalizedIssues);
-  const item={path,size:bytes.length,...info,isText:isText&&analysisStatus==='analyzed',isBinary:binary,analysisStatus,lines:report.lines,issues:normalizedIssues};
+  const item={path:displayPath,size:bytes.length,...info,isText:isText&&analysisStatus==='analyzed',isBinary:binary,analysisStatus,lines:report.lines,issues:normalizedIssues};
   items.push(item);
   if(!info.known)unknownCount++;
   let position=largest.findIndex(current=>current.size<item.size);
@@ -200,7 +200,7 @@ export async function analyzeSnapshot(snapshot,files,{signal}={}){
  }
  
  return{
-  version:snapshot.n??null,message:snapshot.msg||"",fileCount:items.length,totalBytes:total,textCount,binaryCount,skippedLargeCount,invalidEncodingCount,
+  version:snapshot.n??null,message:redactSecrets(snapshot.msg||"").value,fileCount:items.length,totalBytes:total,textCount,binaryCount,skippedLargeCount,invalidEncodingCount,
   byType,byCategory,largest,issues,items,unknownCount,createdAt:Date.now(),
   limitations:["Análisis estático: no ejecuta el proyecto.","JavaScript .js/.mjs/.cjs usa el complemento local Acorn 8.15.0; JSX y TypeScript todavía no tienen parser especializado.","No resuelve dependencias ni imports entre archivos.","Los formatos sin complemento especializado reciben comprobaciones parciales o genéricas.","Los archivos binarios, textos mayores de 1 MiB y archivos con UTF-8 inválido no se inspeccionan.","Los avisos heurísticos son pistas para revisión, no pruebas de que exista un error."]
  };
