@@ -12,7 +12,8 @@ import { createForgeFlow } from '../forge-flow.js';
 import { createChangeFlow } from '../change-flow.js';
 import { preparePatch } from '../patch.js';
 import { commitApprovedPatch } from '../repair-workflow.js';
-import { analyzeSnapshot } from '../analyzer.js';
+import { analyzeSnapshot, assessAnalysisDelivery } from '../analyzer.js';
+import { redactSecrets } from '../security.js';
 import { createRaptorCore } from '../raptor-core.js';
 import { createProjectAnalysis } from '../project-analysis.js';
 import { makeDoc, CHAT_IDS } from './helpers/fake-dom.js';
@@ -177,7 +178,7 @@ async function setup() {
   const context = {
     V, TextDecoder, Error, Object, String, Promise, Uint8Array, Math, Array,
     pid: null, seq: 0, busy: false, backupTargetSid: null, chatProjectId: null, chatController: null,
-    raptorAI: core, clearPatchReview() {}, clearForgeReview() {}, sequenceRepairNote: () => '', acknowledgeSequenceRepair: async () => {},
+    raptorAI: core, assessAnalysisDelivery, redactSecrets, clearPatchReview() {}, clearForgeReview() {}, sequenceRepairNote: () => '', acknowledgeSequenceRepair: async () => {},
     openProject: async id => { context.opened = id; }, goHome: async () => { context.wentHome = true; }, window: {},
     createChatEngine: tools => { captured.tools = tools; return createChatEngine(tools); },
     initChat: args => { captured.args = args; return { refreshProject() {}, closeDrawer() {} }; },
