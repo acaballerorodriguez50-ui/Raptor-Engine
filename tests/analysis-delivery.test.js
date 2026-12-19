@@ -52,6 +52,12 @@ test('un proyecto sin archivos dentro del alcance queda fuera de alcance', () =>
   assert.throws(() => assertAnalysisDeliverable(report), /Fuera de alcance/);
 });
 
+test('un informe con recuentos inconsistentes queda no verificado', () => {
+  const report = baseReport({ fileCount: 2 });
+  assert.equal(assessAnalysisDelivery(report).status, 'not-verified');
+  assert.throws(() => assertAnalysisDeliverable(report), /recuentos del informe no coinciden/);
+});
+
 test('un informe incompleto nunca puede superar la compuerta', () => {
   assert.equal(assessAnalysisDelivery(null).status, 'not-verified');
   assert.throws(() => assertAnalysisDeliverable(null), /Entrega satisfactoria bloqueada/);
@@ -102,4 +108,5 @@ test('la ruta de exportación de la interfaz exige la compuerta central antes de
   assert.ok(handler.includes('assertAnalysisDeliverable(current.report)'));
   assert.ok(handler.includes('projectAnalysis.isCurrent(current.projectId,current.versionId)'));
   assert.ok(handler.indexOf('assertAnalysisDeliverable') < handler.indexOf('new Blob'));
+  assert.ok(app.includes("satisfactory:delivery.status==='ready'"), 'el asistente debe recibir el estado operativo y no declarar éxito por su cuenta');
 });
