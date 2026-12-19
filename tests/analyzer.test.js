@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { analyzeSnapshot, classifyFile, formatBytes } from '../analyzer.js';
+import { analyzeSnapshot, classifyFile, formatBytes, analysisStatusLabel } from '../analyzer.js';
 import { listAnalyzerPlugins } from '../analyzer-plugins.js';
 
 const bytes = value => new TextEncoder().encode(value);
@@ -159,6 +159,13 @@ test('explica el estado de análisis de cada archivo y los formatos no reconocid
   assert.equal(byPath['large.txt'].isBinary, false);
   assert.equal(byPath['image.png'].analysisStatus, 'binary-skipped');
   assert.equal(byPath['image.png'].isBinary, true);
+});
+
+test('distingue en la presentación la codificación UTF-8 inválida del límite de tamaño', () => {
+  assert.equal(analysisStatusLabel('encoding-invalid'), 'codificación UTF-8 inválida');
+  assert.equal(analysisStatusLabel('size-limit'), 'supera el límite de 1 MiB');
+  assert.equal(analysisStatusLabel('binary-skipped'), 'contenido binario');
+  assert.notEqual(analysisStatusLabel('encoding-invalid'), analysisStatusLabel('size-limit'));
 });
 
 test('omite texto con UTF-8 inválido y lo informa sin sustituir bytes', async () => {
