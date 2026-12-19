@@ -142,7 +142,7 @@ export function normalizeFinding(issue,path,sourceText){
   location:{startLine:line,endLine:line,...(Number.isSafeInteger(issue.column)&&issue.column>=0?{startColumn:issue.column+1,endColumn:issue.column+1}:{})},
   evidence,
   evidenceTruncated:typeof sourceLine==='string'&&sourceLine.length>240,
-  explanation:String(issue.detail||code),
+  explanation:String(safeIssue.detail||code),
   confidence:['JSON inválido','JavaScript inválido'].includes(code)?'high':'medium',
   method:['JSON inválido','JavaScript inválido'].includes(code)?'parser':'static-heuristic'
  };
