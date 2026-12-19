@@ -129,7 +129,7 @@ export function normalizeFinding(issue,path,sourceText){
   code==='Codificación inválida'?'input-integrity':
   ['Eval','Conexión externa','Evento HTML'].includes(code)?'security-review':
   code==='Pendiente'||code==='Depuración'||code==='Consola'?'maintainability':'review';
- const severity=issue.level==='error'?'error':issue.level==='review'?'warning':'info';
+ const severity=safeIssue.level==='error'?'error':safeIssue.level==='review'?'warning':'info';
  const line=Number.isSafeInteger(issue.line)&&issue.line>0?issue.line:null;
  const sourceLine=line&&typeof sourceText==='string'?sourceText.split(/\r?\n/)[line-1]??null:null;
  const evidence=typeof sourceLine==='string'?redactSecrets(sourceLine).value.slice(0,240):null;
@@ -211,7 +211,10 @@ export function assessAnalysisDelivery(report){
  }
  const fileCount=Number.isSafeInteger(report.fileCount)?report.fileCount:report.items.length;
  const unknownCount=Number.isSafeInteger(report.unknownCount)?report.unknownCount:0;
- if(fileCount===0||unknownCount>=fileCount){
+ if(fileCount<0||report.items.length!==fileCount||unknownCount<0||unknownCount>fileCount){
+  return{status:'not-verified',label:'No verificado',reason:'Los recuentos del informe no coinciden con los archivos registrados; no se puede validar su integridad.'};
+ }
+ if(fileCount===0||unknownCount===fileCount){
   return{status:'out-of-scope',label:'Fuera de alcance',reason:'No hay archivos dentro de los formatos que este análisis puede evaluar con reglas identificables.'};
  }
  if(report.issues.some(issue=>issue?.severity==='error'||issue?.severity==='warning')){
