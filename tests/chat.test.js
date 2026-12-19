@@ -226,9 +226,9 @@ test('herramientas reales: abrir proyecto, listar archivos, leer y analizar', as
   assert.equal(analysis.view.fileCount, 3);
   assert.ok(analysis.view.issues.some(i => i.path === 'src/app.js'), 'el analizador real encuentra el TODO');
   assert.match(analysis.text, /versión #1/);
-  assert.equal(analysis.view.delivery.status, 'quarantine');
+  assert.equal(analysis.view.delivery.status, 'not-verified');
   assert.equal(analysis.view.satisfactory, false);
-  assert.match(analysis.text, /Estado operativo: En cuarentena/);
+  assert.match(analysis.text, /Estado operativo: No verificado/);
 });
 
 test('herramientas reales: la selección del chat sobrevive a pasar por Proyectos (pid=null)', async () => {
