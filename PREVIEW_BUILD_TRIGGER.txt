@@ -1,0 +1,3 @@
+Temporary trigger for the isolated KRIVEN CodeCheck preview package.
+Source candidate: 9733722c3a488d526c11734fb27d1d81509d5ce6
+This file does not alter application behavior.
