@@ -364,7 +364,7 @@ $('backupSave').onclick=guard(async()=>{
      let note='La descarga se inició; Chrome no confirma por sí solo que el archivo quedó guardado.';
      try{await V.markProjectBackupDownloaded(result.recordId)}catch{note='La descarga se inició, pero no se pudo actualizar el registro local.'}
      await V.log('info','copia completa generada y verificada: '+result.stats.versions+' versiones; descarga iniciada, guardado externo pendiente de confirmar');
-     out('Copia completa generada y verificada: '+result.stats.versions+' versiones · '+result.stats.uniqueBlobs+' archivos únicos · '+(result.size/1048576).toFixed(2)+' MiB.\\n'+note);
+     out('Copia completa generada y verificada: '+result.stats.versions+' versiones · '+result.stats.uniqueBlobs+' archivos únicos · '+(result.size/1048576).toFixed(2)+' MiB.\nSHA-256 del respaldo: '+result.sha256+'\n'+note);
     }
     await renderWork();
    }
