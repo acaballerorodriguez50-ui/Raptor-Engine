@@ -24,7 +24,7 @@ test('makeProjectBackup devuelve el SHA-256 exacto de los bytes del ZIP generado
       'src/main.js': new TextEncoder().encode('export const ready = true;')
     },
     'Versión inicial',
-    'test',
+    'dev',
     project.id + ':0'
   );
 
