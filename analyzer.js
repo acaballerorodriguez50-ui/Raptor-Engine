@@ -199,4 +199,13 @@ export async function analyzeSnapshot(snapshot,files,{signal}={}){
   limitations:["Análisis estático: no ejecuta el proyecto.","JavaScript .js/.mjs/.cjs usa el complemento local Acorn 8.15.0; JSX y TypeScript todavía no tienen parser especializado.","No resuelve dependencias ni imports entre archivos.","Los formatos sin complemento especializado reciben comprobaciones parciales o genéricas.","Los archivos binarios, textos mayores de 1 MiB y archivos con UTF-8 inválido no se inspeccionan.","Los avisos heurísticos son pistas para revisión, no pruebas de que exista un error."]
  };
 }
+export function analysisStatusLabel(status){
+ switch(status){
+  case 'analyzed':return 'analizado';
+  case 'binary-skipped':return 'contenido binario';
+  case 'size-limit':return 'supera el límite de 1 MiB';
+  case 'encoding-invalid':return 'codificación UTF-8 inválida';
+  default:return 'estado de análisis no reconocido';
+ }
+}
 export const formatBytes=n=>n<1024?n+" B":n<1048576?(n/1024).toFixed(1)+" KB":(n/1048576).toFixed(2)+" MB";
