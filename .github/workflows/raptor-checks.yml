@@ -35,3 +35,10 @@ jobs:
         run: npm test
       - name: Preparar salida Cloudflare Pages sin publicar
         run: npm run pages:build
+      - name: Guardar vista previa de la candidata (sin publicar)
+        uses: actions/upload-artifact@v4
+        with:
+          name: kriven-codecheck-preview-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
