@@ -1,0 +1,81 @@
+name: Vista previa temporal de KRIVEN CodeCheck
+
+on:
+  push:
+    branches:
+      - preview/kriven-codecheck-2026-12-19
+    paths:
+      - '.github/workflows/preview-codecheck.yml'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: raptor-engine-pages
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar la publicación principal actual
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main-source
+          persist-credentials: false
+
+      - name: Descargar la candidata congelada
+        uses: actions/checkout@v4
+        with:
+          ref: work/kriven-codecheck-utf8-2026-12-19
+          path: candidate-source
+          persist-credentials: false
+
+      - name: Preparar sitio conservando la raíz pública
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p site/preview
+          assets=(
+            index.html app.js assistant-editor.js coding-assistant-adapter.js
+            coding-assistant-ui.js legacy-assistant-import.js db.js vcs.js zip.js
+            selftest.js analyzer.js analyzer-plugins.js plugins/javascript-acorn.js
+            vendor/acorn-8.15.0.mjs vendor/ACORN-LICENSE.txt vendor/ACORN-NOTICE.txt
+            project-analysis.js repair-workflow.js patch.js forge.js forge-flow.js
+            chat-engine.js chat-ui.js change-flow.js learning.js learning-ui.js
+            raptor-core.js github-import.js security.js welcome.js workspace-ui.js
+            sw.js manifest.json raptor.css raptor-predator-core.css raptor-mark.svg
+            raptor-predator-core.svg raptor-maskable.svg raptor-predator-core-192.png
+            raptor-predator-core-512.png safyr-identity.css safyr-emblem-192.webp
+            safyr-avatar-128.webp safyr-wings.svg
+          )
+          for asset in "${assets[@]}"; do
+            mkdir -p "site/$(dirname "$asset")" "site/preview/$(dirname "$asset")"
+            cp "main-source/$asset" "site/$asset"
+            cp "candidate-source/$asset" "site/preview/$asset"
+          done
+          touch site/.nojekyll site/preview/.nojekyll
+          printf '%s\n' 'Vista previa temporal de KRIVEN CodeCheck.' > site/preview/PREVIEW-NOTICE.txt
+          printf '%s\n' 'Candidata: 9733722c3a488d526c11734fb27d1d81509d5ce6' >> site/preview/PREVIEW-NOTICE.txt
+          printf '%s\n' 'No es una publicación oficial. La raíz del sitio conserva main.' >> site/preview/PREVIEW-NOTICE.txt
+
+      - name: Configurar GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Empaquetar sitio con vista previa aislada
+        uses: actions/upload-pages-artifact@v3
+        with:
+          name: kriven-codecheck-preview-${{ github.run_id }}-${{ github.run_attempt }}
+          path: site/
+
+      - name: Publicar vista previa temporal
+        id: deployment
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: kriven-codecheck-preview-${{ github.run_id }}-${{ github.run_attempt }}
