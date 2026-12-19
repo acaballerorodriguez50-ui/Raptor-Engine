@@ -1,3 +1,4 @@
+import { redactSecrets } from './security.js';
 import { loadAnalyzerPlugin } from "./analyzer-plugins.js";
 // Analizador local inicial de Raptor Engine.
 // Es deliberadamente determinista: reconoce archivos y señala patrones revisables.
@@ -117,8 +118,12 @@ export function classifyFile(path){
  const ext=extOf(path),type=EXT[ext]||"Archivo no clasificado";
  return{extension:ext||"(sin extensión)",type,category:CATS[type]||"Otros",known:type!=="Archivo no clasificado"};
 }
-function normalizeFinding(issue,path,sourceText){
- const code=String(issue.code||'Hallazgo');
+export function normalizeFinding(issue,path,sourceText){
+ const safeIssue=Object.fromEntries(Object.entries(issue).map(([key,value])=>[
+  key,typeof value==='string'?redactSecrets(value).value:value
+ ]));
+ const safePath=redactSecrets(String(path)).value;
+ const code=String(safeIssue.code||'Hallazgo');
  const ruleSlug=code.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'general';
  const category=['JSON inválido','Llaves CSS','JavaScript inválido'].includes(code)?'syntax':
   code==='Codificación inválida'?'input-integrity':
@@ -127,9 +132,10 @@ function normalizeFinding(issue,path,sourceText){
  const severity=issue.level==='error'?'error':issue.level==='review'?'warning':'info';
  const line=Number.isSafeInteger(issue.line)&&issue.line>0?issue.line:null;
  const sourceLine=line&&typeof sourceText==='string'?sourceText.split(/\r?\n/)[line-1]??null:null;
- const evidence=typeof sourceLine==='string'?sourceLine.slice(0,240):null;
+ const evidence=typeof sourceLine==='string'?redactSecrets(sourceLine).value.slice(0,240):null;
  return{
-  ...issue,
+  ...safeIssue,
+  path:safePath,
   ruleId:'raptor.'+ruleSlug,
   category,
   severity,
@@ -198,6 +204,28 @@ export async function analyzeSnapshot(snapshot,files,{signal}={}){
   byType,byCategory,largest,issues,items,unknownCount,createdAt:Date.now(),
   limitations:["Análisis estático: no ejecuta el proyecto.","JavaScript .js/.mjs/.cjs usa el complemento local Acorn 8.15.0; JSX y TypeScript todavía no tienen parser especializado.","No resuelve dependencias ni imports entre archivos.","Los formatos sin complemento especializado reciben comprobaciones parciales o genéricas.","Los archivos binarios, textos mayores de 1 MiB y archivos con UTF-8 inválido no se inspeccionan.","Los avisos heurísticos son pistas para revisión, no pruebas de que exista un error."]
  };
+}
+export function assessAnalysisDelivery(report){
+ if(!report||!Array.isArray(report.items)||!Array.isArray(report.issues)){
+  return{status:'not-verified',label:'No verificado',reason:'El informe está incompleto o no contiene la estructura necesaria para comprobar su cobertura.'};
+ }
+ const fileCount=Number.isSafeInteger(report.fileCount)?report.fileCount:report.items.length;
+ const unknownCount=Number.isSafeInteger(report.unknownCount)?report.unknownCount:0;
+ if(fileCount===0||unknownCount>=fileCount){
+  return{status:'out-of-scope',label:'Fuera de alcance',reason:'No hay archivos dentro de los formatos que este análisis puede evaluar con reglas identificables.'};
+ }
+ if(report.issues.some(issue=>issue?.severity==='error'||issue?.severity==='warning')){
+  return{status:'quarantine',label:'En cuarentena',reason:'Hay hallazgos que requieren revisión humana. No se puede entregar este informe como satisfactorio.'};
+ }
+ if(unknownCount>0||report.items.some(item=>item?.analysisStatus!=='analyzed')){
+  return{status:'not-verified',label:'No verificado',reason:'Hay archivos omitidos, formatos sin reglas específicas o cobertura incompleta. No se puede afirmar que el proyecto esté libre de problemas.'};
+ }
+ return{status:'ready',label:'Listo para entregar',reason:'Todos los archivos están dentro del alcance del análisis y no quedan hallazgos que requieran revisión.'};
+}
+export function assertAnalysisDeliverable(report){
+ const state=assessAnalysisDelivery(report);
+ if(state.status!=='ready')throw Error('Entrega satisfactoria bloqueada — '+state.label+': '+state.reason);
+ return state;
 }
 export function analysisStatusLabel(status){
  switch(status){
