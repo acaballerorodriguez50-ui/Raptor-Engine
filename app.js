@@ -1,5 +1,6 @@
-import*as V from './vcs.js';import*as db from './db.js';import{importGitHubProject,findGitHubNameConflict}from'./github-import.js';import{run}from './selftest.js';import{analyzeSnapshot,formatBytes,classifyFile,analysisStatusLabel}from'./analyzer.js';import{preparePatch}from'./patch.js';import{createForgeFlow}from'./forge-flow.js';import{createChangeFlow}from'./change-flow.js';import{createChatEngine}from'./chat-engine.js';import{initChat}from'./chat-ui.js';import{initLearningPanel}from'./learning-ui.js';import{ensureInitialLessons,saveLesson,listLessons,findRelevantLessons,findHistoricalLessons,updateProposalStatus,reasonAboutIssue}from'./learning.js';import{redactSecrets}from'./security.js';import{initAssistantEditor}from'./assistant-editor.js';import{createRaptorCore}from'./raptor-core.js';import{initCodingAssistantPanel}from'./coding-assistant-ui.js';import{createProjectAnalysis}from'./project-analysis.js';import{commitApprovedPatch}from'./repair-workflow.js';
+import*as V from './vcs.js';import*as db from './db.js';import{importGitHubProject,findGitHubNameConflict}from'./github-import.js';import{run}from './selftest.js';import{analyzeSnapshot,formatBytes,classifyFile,analysisStatusLabel,assessAnalysisDelivery,assertAnalysisDeliverable}from'./analyzer.js';import{preparePatch}from'./patch.js';import{createForgeFlow}from'./forge-flow.js';import{createChangeFlow}from'./change-flow.js';import{createChatEngine}from'./chat-engine.js';import{initChat}from'./chat-ui.js';import{initLearningPanel}from'./learning-ui.js';import{ensureInitialLessons,saveLesson,listLessons,findRelevantLessons,findHistoricalLessons,updateProposalStatus,reasonAboutIssue}from'./learning.js';import{redactSecrets}from'./security.js';import{initAssistantEditor}from'./assistant-editor.js';import{createRaptorCore}from'./raptor-core.js';import{initCodingAssistantPanel}from'./coding-assistant-ui.js';import{createProjectAnalysis}from'./project-analysis.js';import{commitApprovedPatch}from'./repair-workflow.js';
 const VER='0.3.3',$=i=>document.getElementById(i),errorDetails=error=>{if(error instanceof Error){const stack=typeof error.stack==='string'?error.stack.split('\n').slice(0,3).join(' | '):'';return[error.name||'Error',error.message||'Sin mensaje',stack].filter(Boolean).join(' · ')}return String(error??'Error desconocido')},out=m=>{const safe=redactSecrets(m||'').value;$('out').textContent=safe;$('msgs').hidden=!safe;if(safe)$('msgs').scrollIntoView({block:'nearest'})},sequenceRepairNote=s=>s?.sequenceRepair?'\nRaptor corrigió automáticamente el contador de versiones ('+s.sequenceRepair.previousSeq+' → '+s.sequenceRepair.repairedSeq+') usando el historial existente.':'',acknowledgeSequenceRepair=async s=>{if(!s?.sequenceRepair?.key)return;try{await V.markSequenceRepairReported(s.sequenceRepair.key)}catch(e){V.log('warn','no se pudo registrar que se mostró el aviso de reparación: '+(e?.message||'error'))}};let pid=null,busy=false,seq=0,pendingPatch=null,chatProjectId=null,chatController=null,importTaskId=null,backupTargetSid=null,learningPanelController=null,codingAssistantController=null;
+let analysisExportState=null;
 const dl=(blob,name)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name.replace(/[\\/:*?"<>|\x00-\x1f]/g,'_');a.hidden=true;document.body.append(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(a.href)},6e4)};
 const guard=f=>async(...a)=>{if(busy)return out('Espera un momento: hay otra operación en curso.');busy=true;if($('patchReject'))$('patchReject').disabled=true;try{await f(...a)}catch(e){const m=e?.message||'error inesperado';out(/El proyecto cambió mientras se preparaba la operación/.test(m)?'Otra pestaña guardó cambios mientras preparabas esta operación. No se sobrescribió nada. Revisa la versión más reciente y repite la operación.':'No se pudo completar: '+m);V.log('error',errorDetails(e))}finally{busy=false;if($('patchReject'))$('patchReject').disabled=false}};
 addEventListener('raptor-db-versionchange',()=>{const box=$('up');box.className='warn';box.replaceChildren(D('strong','','Raptor se ha actualizado en otra pestaña. Recarga esta pestaña para continuar.'),document.createTextNode(' '));const b=D('button','sm','Recargar ahora');b.onclick=requestTabReload;box.append(b)});
@@ -13,7 +14,7 @@ const safe=fn=>async(...args)=>{try{return await fn(...args)}catch(e){out('No se
 const D=(t,c='',x='')=>Object.assign(document.createElement(t),{className:c,textContent:x});
 const assistantEditor=initAssistantEditor();
 const raptorAI=createRaptorCore({localReasoner:reasonAboutIssue});
-const projectAnalysis=createProjectAnalysis({getProjectId:()=>pid,getHead:async id=>(await V.snaps(id)).reduce((a,b)=>!a||b.n>a.n?b:a,null),readFiles:id=>V.read(id),analyze:analyzeSnapshot,core:raptorAI,onStateChange:state=>{const button=$('analysisCancel');if(button){button.hidden=!state.active;button.disabled=!state.active}}});
+const projectAnalysis=createProjectAnalysis({getProjectId:()=>pid,getHead:async id=>(await V.snaps(id)).reduce((a,b)=>!a||b.n>a.n?b:a,null),readFiles:id=>V.read(id),analyze:analyzeSnapshot,core:raptorAI,onStateChange:state=>{const button=$('analysisCancel');if(button){button.hidden=!state.active;button.disabled=!state.active}if(!state.cached){analysisExportState=null;const exportButton=$('analysisExport');if(exportButton)exportButton.disabled=true}}});
 const forgeFlow=createForgeFlow({vcs:V,getProjectId:()=>pid,commit:commitApprovedPatch,analysis:projectAnalysis,sequenceNote:sequenceRepairNote});
 const changeFlow=createChangeFlow({vcs:V,getProjectId:()=>pid,prepare:preparePatch,commit:commitApprovedPatch,analysis:projectAnalysis,sequenceNote:sequenceRepairNote});
 document.addEventListener('raptor-editor-saved',event=>{if(event.detail?.projectId===pid)projectAnalysis.clear({projectId:pid})});
@@ -598,6 +599,11 @@ $('analyze').onclick=guard(async()=>{
   if(pid!==id||seq!==generation)return;
   if(!(await projectAnalysis.isCurrent(id,latest.id))){output.textContent='El proyecto cambió mientras se mostraba el análisis. El resultado se descartó. Ejecuta el análisis de nuevo.';return}
   await V.log('info','análisis estático compartido: proyecto '+id+' · versión '+latest.id+' · #'+latest.n+' · '+r.issues.length+' resultados');
+  const delivery=assessAnalysisDelivery(r);
+  analysisExportState={projectId:id,versionId:latest.id,versionNumber:latest.n,projectName:result.projectName||$('wname')?.textContent||'Proyecto',report:r,delivery};
+  $('analysisDeliveryStatus').textContent='Estado operativo: '+delivery.label+'. '+delivery.reason;
+  $('analysisExport').disabled=delivery.status!=='ready';
+  $('analysisExport').textContent=delivery.status==='ready'?'Descargar informe JSON':'Exportación satisfactoria bloqueada';
   const rows=['RAPTOR ENGINE · ANÁLISIS LOCAL','Versión analizada: #'+r.version+(r.message?' · '+r.message:''),'Archivos: '+r.fileCount+' · '+formatBytes(r.totalBytes),'','COBERTURA DEL ANÁLISIS','Texto analizado: '+r.textCount,'Binarios omitidos: '+r.binaryCount,'Textos mayores de 1 MiB omitidos: '+r.skippedLargeCount,'Codificación UTF-8 inválida: '+r.invalidEncodingCount,'Formatos no reconocidos: '+r.unknownCount+' (sin reglas específicas del formato).'];
   const omitted=r.items.filter(f=>f.analysisStatus!=='analyzed');
   if(omitted.length){rows.push('','ARCHIVOS NO INSPECCIONADOS');for(const f of omitted.slice(0,30))rows.push('• '+f.path+' — '+analysisStatusLabel(f.analysisStatus));if(omitted.length>30)rows.push('… y '+(omitted.length-30)+' archivos omitidos más')}
@@ -620,6 +626,23 @@ $('analyze').onclick=guard(async()=>{
   if(/proyecto cambió|versión del proyecto cambió|obsoleto/i.test(error?.message||'')){output.textContent=error.message;return}
   throw error;
  }finally{cancel.remove()}
+});
+$('analysisExport').onclick=guard(async()=>{
+ const current=analysisExportState;
+ if(!current)throw Error('No hay un informe vigente para exportar.');
+ const delivery=assertAnalysisDeliverable(current.report);
+ if(pid!==current.projectId||!(await projectAnalysis.isCurrent(current.projectId,current.versionId)))throw Error('La versión del proyecto cambió. El informe quedó invalidado y no se exportó.');
+ const payload={
+  schema:'kriven-codecheck-report/v1',
+  generatedAt:new Date().toISOString(),
+  projectName:redactSecrets(current.projectName).value,
+  versionNumber:current.versionNumber,
+  delivery,
+  report:current.report
+ };
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
+ dl(blob,'kriven-codecheck-informe-v'+current.versionNumber+'.json');
+ out('Informe JSON exportado. Estado: '+delivery.label+'.');
 });
 $('cmp').onclick=guard(async()=>{const ids=[...document.querySelectorAll('#ls input:checked')].map(x=>x.value);if(ids.length!==2)return out('Marca exactamente 2 versiones en la lista (casilla «Elegir para comparar»).');
  const l=await V.snaps(pid),[a,b]=ids.map(i=>l.find(s=>s.id===i)).sort((x,y)=>x.n-y.n),d=V.diff(a,b);await V.log('info',`comparación de versiones: proyecto ${pid} · #${a.n} → #${b.n}`);let t=`#${a.n} → #${b.n}\nAñadidos: ${d.added}\nEliminados: ${d.removed}\nModificados: ${d.modified}\n`;
